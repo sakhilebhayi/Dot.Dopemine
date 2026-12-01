@@ -1,0 +1,6 @@
+# Dot.Dopemine vulnerability disclosure (RFC 9116). The Dot ecosystem shares one policy and one contact.
+Contact: mailto:privacy@infodot.co.za
+Policy: https://infodot.co.za/security
+Expires: 2027-06-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://dopemine.infodot.co.za/.well-known/security.txt

@@ -10,6 +10,7 @@ use App\Exceptions\Points\RewardOutOfStock;
 use App\Models\LedgerEntry;
 use App\Models\Redemption;
 use App\Models\Reward;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,6 +26,9 @@ class RewardRedemptions
     /**
      * @throws RedemptionRefused (RewardNotAvailable, RewardMonthlyLimitReached or RewardOutOfStock)
      * @throws InsufficientPoints
+     * @throws UniqueConstraintViolationException when an identical request raced this one: both passed the idempotency
+     *                                            check, and the unique key on redemptions (or on the ledger entry) let
+     *                                            only the other one commit. This one is rolled back whole.
      */
     public function redeem(string $userUuid, Reward $reward, string $idempotencyKey): Redemption
     {

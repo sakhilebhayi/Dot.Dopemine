@@ -1,18 +1,16 @@
 name: CI
 
-# Runs on every pull request to main and on push to main. It can also be called
-# from another workflow (workflow_call) so a deploy can gate on it later; the
-# deploy workflow is not wired to it by this change.
+# Runs on every pull request to main and on push to main. The production
+# deploy calls it (workflow_call) on the exact commit it is about to release
+# and deploys only when it passes (EA-6, O-02).
 #
 # What gates and what only informs:
-#   gates:   the PHP test suite on in-memory SQLite, Pint (code style) and the
-#            frontend build (Vite manifest covers every entry the views ask for).
-#   informs: composer and npm audit, and PHPStan. They warn instead of blocking:
-#            new advisories appear without anyone touching the code, and
-#            PHPStan cannot run at all yet (phpstan.neon.dist excludes
-#            app/Console/Kernel.php, which does not exist, so PHPStan stops with
-#            "Invalid entry in excludePaths"). Fix that config, then add the
-#            phpstan job to the gate's needs.
+#   gates:   the PHP test suite on in-memory SQLite, Pint (code style), the
+#            frontend build (Vite manifest covers every entry the views ask
+#            for) and PHPStan level 5 with larastan (no baseline, EA-6 Q-01).
+#   informs: composer and npm audit. They warn instead of blocking: new
+#            advisories appear without anyone touching the code; Dependabot
+#            (.github/dependabot.yml) opens the update PRs.
 #
 # No real database or secret is used: .env comes from .env.example (placeholder
 # values only) and the test step forces SQLite in memory.
@@ -129,11 +127,9 @@ jobs:
           PY
 
   phpstan:
-    name: PHPStan (informational)
+    name: PHPStan (level 5)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Not in the gate: phpstan.neon.dist is currently broken (see the header).
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -183,11 +179,12 @@ jobs:
   gate:
     name: Quality gate (all checks must pass)
     runs-on: ubuntu-latest
-    needs: [tests, assets]
+    needs: [tests, assets, phpstan]
     if: always()
     steps:
-      - name: Require tests and assets to have passed
+      - name: Require tests, assets and static analysis to have passed
         run: |
-          echo "tests:  ${{ needs.tests.result }}"
-          echo "assets: ${{ needs.assets.result }}"
-          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ]
+          echo "tests:   ${{ needs.tests.result }}"
+          echo "assets:  ${{ needs.assets.result }}"
+          echo "phpstan: ${{ needs.phpstan.result }}"
+          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ] && [ "${{ needs.phpstan.result }}" = "success" ]

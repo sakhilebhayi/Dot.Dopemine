@@ -15,7 +15,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # EA-6 (O-02): the release is the exact commit this run started on, and only after the full CI suite passes on it.
+  ci:
+    name: CI on the commit being deployed
+    if: ${{ github.event.inputs.confirm == 'deploy' }}
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: [ci]
     name: Deploy main to dopemine.infodot.co.za
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -39,6 +46,7 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
               "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
               DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}" \
+              DEPLOY_SHA="${{ github.sha }}" \
               'bash -s' <<'DEPLOY'
           set -euo pipefail
           cd "$DEPLOY_PATH"
@@ -79,7 +87,9 @@ jobs:
           # Maintenance mode only for the risky window (migrations).
           $PHP artisan down --retry=30 || true
 
-          git reset --hard origin/main
+          # The commit CI just passed, and only if it is on main (a run started from another branch is refused).
+          git merge-base --is-ancestor "$DEPLOY_SHA" origin/main || { echo "::error::$DEPLOY_SHA is not on origin/main; refusing to deploy it"; $PHP artisan up || true; exit 1; }
+          git reset --hard "$DEPLOY_SHA"
           composer install --no-interaction --optimize-autoloader --no-dev
 
           # Built frontend assets are COMMITTED in public/build -- no npm.

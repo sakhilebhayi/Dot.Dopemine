@@ -4,9 +4,26 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * @property int $id
+ * @property string $uuid
+ * @property string $platform
+ * @property string $ref
+ * @property string $user_uuid
+ * @property string $kind
+ * @property string $status
+ * @property string|null $tenant_uuid
+ * @property string $visibility
+ * @property string|null $parent_ref
+ * @property array<string, mixed>|null $meta
+ * @property Carbon|null $status_changed_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class Contribution extends Model
 {
     public const STATUSES = ['submitted', 'validated', 'published', 'pending_approval', 'approved', 'accepted', 'verified', 'rewarded', 'flagged', 'reversed'];
