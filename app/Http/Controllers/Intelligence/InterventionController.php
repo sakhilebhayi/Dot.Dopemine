@@ -54,16 +54,18 @@ class InterventionController extends Controller
             return $this->refuse($validated, 'This intervention still needs human approval; nothing was deployed.');
         }
 
+        // EA-5 (F-02): Dopemine does not deploy on its own. A mechanic is deployed when a team administrator does it in
+        // the catalogue, so the honest answer is that the decision was checked and acknowledged, nothing more.
         return response()->json([
             'data' => [
                 'loop_id' => $validated['loop_id'],
-                'execution_status' => 'succeeded',
+                'execution_status' => 'acknowledged',
                 'mechanic_ref' => $mechanic->key,
                 'mechanic_name' => $mechanic->name,
                 'action_kind' => $validated['action_kind'],
-                'summary' => "Deployed [{$mechanic->name}] for {$validated['subject_type']} {$validated['subject_id']}.",
+                'summary' => "[{$mechanic->name}] is certified and may be deployed for {$validated['subject_type']} {$validated['subject_id']}. Nothing was deployed automatically: a team administrator deploys it from the mechanic catalogue.",
             ],
-        ], 201);
+        ], 202);
     }
 
     /**

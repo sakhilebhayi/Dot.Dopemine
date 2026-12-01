@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Spending points on the price list. The points leave the ledger immediately (oldest lot first); the reward is
- * then fulfilled by whoever owns it. Until Dot.Billing, the entitlement service and the marketplace have hooks
+ * then fulfilled by whoever owns it. Until Dot.Finance, the entitlement service and the marketplace have hooks
  * the fulfilment is MANUAL: an operator marks the redemption fulfilled, and the screen says so. A redemption that
  * fails or is cancelled gives the points back as a new lot.
  */

@@ -1,5 +1,5 @@
 <x-points-admin section="redemptions" title="Redemption queue"
-    intro="Points a person has spent that still need delivering. Delivering the reward happens outside this screen until Dot.Billing, the entitlement service and the marketplace have hooks; record the outcome here. Failing or cancelling returns the points as a new lot, once.">
+    intro="Points a person has spent that still need delivering. Delivering the reward happens outside this screen until Dot.Finance, the entitlement service and the marketplace have hooks; record the outcome here. Failing or cancelling returns the points as a new lot, once.">
 
     <section aria-labelledby="pending-h">
         <h2 id="pending-h" class="pa-h1" style="font-size:1.05rem;">Waiting for delivery <span class="pa-badge {{ $pending->isEmpty() ? 'pa-badge-off' : 'pa-badge-warn' }}">{{ $pending->count() }}</span></h2>
