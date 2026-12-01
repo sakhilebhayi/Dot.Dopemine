@@ -47,7 +47,7 @@ class PointsRedemptionController extends Controller
 
             return [
                 'redemption_id' => $r->uuid,
-                'reward' => ['name' => $r->reward?->title, 'kind' => $r->reward?->kind],
+                'reward' => ['name' => $r->reward->title, 'kind' => $r->reward->kind],
                 'points_spent' => (int) $r->points,
                 'status' => $r->status,
                 'requested_at' => $r->created_at->toIso8601String(),
@@ -76,7 +76,7 @@ class PointsRedemptionController extends Controller
         // The caller's key is scoped to the person, so one person can never replay (or collide with) another's.
         $key = 'api:'.$userUuid.':'.$input->validated()['idempotency_key'];
 
-        if (($existing = Redemption::where('idempotency_key', $key)->first()) !== null) {
+        if (($existing = $this->recordedUnder($key)) !== null) {
             return $this->replay($existing, $rewardId);
         }
 
@@ -114,7 +114,7 @@ class PointsRedemptionController extends Controller
             return $this->error('reward_unavailable', 'This reward is not available.', 404);
         } catch (UniqueConstraintViolationException) {
             // Two identical requests raced; the other one won and this one rolled back whole.
-            $existing = Redemption::where('idempotency_key', $key)->first();
+            $existing = $this->recordedUnder($key);
 
             if ($existing !== null) {
                 return $this->replay($existing, $rewardId);
@@ -124,6 +124,17 @@ class PointsRedemptionController extends Controller
         }
 
         return response()->json($this->result($redemption), 201);
+    }
+
+    /**
+     * The redemption already recorded under this idempotency key, if any. Read afresh on every call: a racing request
+     * can commit one between two reads.
+     *
+     * @phpstan-impure
+     */
+    private function recordedUnder(string $key): ?Redemption
+    {
+        return Redemption::where('idempotency_key', $key)->first();
     }
 
     private function replay(Redemption $existing, int $rewardId): JsonResponse

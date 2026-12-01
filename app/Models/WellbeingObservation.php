@@ -52,11 +52,13 @@ class WellbeingObservation extends Model
         });
     }
 
+    /** @return BelongsTo<Mechanic, $this> */
     public function mechanic(): BelongsTo
     {
         return $this->belongsTo(Mechanic::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function recordedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');

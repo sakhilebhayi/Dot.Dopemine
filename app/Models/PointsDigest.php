@@ -3,12 +3,28 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
  * One weekly or monthly summary for one person and one closed period. Holds the figures only (no address, name or
  * contribution content). `payload` is fixed when the row is first produced, so every re-pull and every retry shows
  * the person the same numbers.
+ *
+ * @property int $id
+ * @property string $uuid
+ * @property string $user_uuid
+ * @property string $period
+ * @property Carbon $period_start
+ * @property Carbon $period_end
+ * @property array{points_earned: int, awards: list<array{rule_key: string, label: string, count: int, points: int}>, points_reversed: int, balance: int, expiring_next_30_days: array{points: int, first_at: string}|null} $payload
+ * @property string $state
+ * @property int $attempts
+ * @property Carbon|null $next_attempt_at
+ * @property Carbon|null $delivered_at
+ * @property string|null $last_error
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class PointsDigest extends Model
 {

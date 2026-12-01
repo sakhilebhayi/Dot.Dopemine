@@ -4,8 +4,24 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
-/** The one 30-day heads-up about a lot, and whether it reached Dot.Notify. Holds no address and no message text. */
+/**
+ * The one 30-day heads-up about a lot, and whether it reached Dot.Notify. Holds no address and no message text.
+ *
+ * @property int $id
+ * @property int $lot_id
+ * @property string $user_uuid
+ * @property int $points
+ * @property Carbon $warned_at
+ * @property string $status
+ * @property int $attempts
+ * @property Carbon|null $next_attempt_at
+ * @property Carbon|null $delivered_at
+ * @property string|null $notify_status
+ * @property string|null $last_error
+ * @property-read LedgerEntry $lot
+ */
 class ExpiryWarning extends Model
 {
     public const PENDING = 'pending';
@@ -42,6 +58,7 @@ class ExpiryWarning extends Model
         return (int) ($steps[min(max($attempts, 1), count($steps)) - 1] ?? end($steps));
     }
 
+    /** @return BelongsTo<LedgerEntry, $this> */
     public function lot(): BelongsTo
     {
         return $this->belongsTo(LedgerEntry::class, 'lot_id');
