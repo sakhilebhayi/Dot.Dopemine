@@ -42,7 +42,11 @@ class ContributionEventProcessor
         'infodot.knowledge.adopted',
         'infodot.contribution.helpful',
         SeminarHostedGate::TYPE,
+        self::USER_CLOSED,
     ];
+
+    /** The platform closed the person's account (EA-4, D-02). `contribution_ref` is `account:{user_uuid}`. */
+    public const USER_CLOSED = 'infodot.user.closed';
 
     /**
      * Events that pay under a rule named after (or, for helpful, by) their type.
@@ -69,6 +73,15 @@ class ContributionEventProcessor
      */
     public function handle(string $platform, array $event): array
     {
+        if ($event['type'] === self::USER_CLOSED) {
+            return app(ClosedAccounts::class)->close($platform, $event['user_uuid']);
+        }
+
+        // A closed account earns nothing and approves nothing again.
+        if (ClosedAccounts::isClosed($event['user_uuid']) || ClosedAccounts::isClosed($event['actor_uuid'] ?? null)) {
+            return ['outcome' => 'rejected', 'detail' => 'The account was closed.'];
+        }
+
         return DB::transaction(function () use ($platform, $event): array {
             $type = $event['type'];
 
@@ -102,6 +115,10 @@ class ContributionEventProcessor
             // Re-read under a lock so two approvals of the same contribution (two moderators, a moderator and an
             // administrator) are serialised and the second sees the first.
             $contribution = Contribution::whereKey($contribution->getKey())->lockForUpdate()->firstOrFail();
+
+            if (ClosedAccounts::isClosed($contribution->user_uuid)) {
+                return ['outcome' => 'rejected', 'detail' => 'The account was closed.'];
+            }
 
             $ruleKey = $contribution->pendingRuleKey();
 

@@ -148,6 +148,7 @@ class DigestPull
                 ->whereColumn('points_digests.user_uuid', 'ledger_entries.user_uuid')
                 ->where('points_digests.period', $period)
                 ->whereDate('points_digests.period_start', $window['start']->toDateString()))
+            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('closed_accounts')->whereColumn('closed_accounts.user_uuid', 'ledger_entries.user_uuid'))
             ->distinct()->orderBy('user_uuid')->limit($cap)->pluck('user_uuid');
 
         if ($people->isEmpty()) {

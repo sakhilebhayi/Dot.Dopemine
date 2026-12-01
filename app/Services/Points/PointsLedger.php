@@ -432,6 +432,7 @@ class PointsLedger
         return $this->lotsQuery(null)
             ->where('expires_at', '>', now())->where('expires_at', '<=', now()->addDays($days))
             ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('expiry_warnings')->whereColumn('expiry_warnings.lot_id', 'ledger_entries.id'))
+            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('closed_accounts')->whereColumn('closed_accounts.user_uuid', 'ledger_entries.user_uuid'))
             ->get()->each(fn (LedgerEntry $lot) => $lot->setAttribute('remaining', (int) $lot->remaining))
             ->filter(fn (LedgerEntry $lot) => $lot->remaining > 0)->values();
     }
