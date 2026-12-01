@@ -30,6 +30,8 @@ class RedemptionQueueTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Fixture: this test funds several 10-point lots in one day: lift the accepted-answer daily cap (EA-3) for it.
+        RewardRule::revise('infodot.answer.accepted', ['daily_cap_points' => null]);
         $this->admin = User::factory()->admin()->create();
         $this->alice = (string) Str::uuid();
         $this->ledger = app(PointsLedger::class);

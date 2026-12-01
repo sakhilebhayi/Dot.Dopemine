@@ -38,6 +38,18 @@ return [
     ],
 
     /*
+    | How much one person can pay out to others by accepting, verifying or approving (EA-3). A real asker accepts a few
+    | answers a day; an account that exists to accept one person's answers would accept as many as it is sent. Past a
+    | limit the award is refused with `actor_limited` (nothing is paid, the event is recorded). Back-office approvals are
+    | not limited. PROPOSAL values (EA-3, 2026-12-01): the owner tunes them.
+    */
+    'actor_limits' => [
+        'enabled' => (bool) env('POINTS_ACTOR_LIMITS', true),
+        'max_awards_per_day' => (int) env('POINTS_ACTOR_MAX_AWARDS_PER_DAY', 10),
+        'max_awards_per_author_per_day' => (int) env('POINTS_ACTOR_MAX_AWARDS_PER_AUTHOR_PER_DAY', 3),
+    ],
+
+    /*
     | Hosting a seminar on InfoDot (event `infodot.seminar.hosted`, rule `seminar_hosted`). Only the HOST earns, and
     | only when the seminar finished well attended and well rated; attending earns nothing. Dopemine enforces these
     | thresholds itself and never trusts InfoDot to have applied them: an event below any of them is refused with 422
