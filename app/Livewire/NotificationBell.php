@@ -34,7 +34,13 @@ class NotificationBell extends Component
         unset($this->notifications, $this->unreadCount);
     }
 
+    /** A refresh only re-reads the list; it never marks anything read (EA-7: the event used to call markAllAsRead). */
     #[On('notifications-refresh')]
+    public function refreshNotifications(): void
+    {
+        unset($this->notifications, $this->unreadCount);
+    }
+
     public function markAllAsRead(): void
     {
         auth()->user()->unreadNotifications->markAsRead();

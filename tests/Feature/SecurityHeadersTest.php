@@ -42,22 +42,24 @@ class SecurityHeadersTest extends TestCase
         $this->get('/__strict')->assertHeader('X-Frame-Options', 'DENY');
     }
 
-    public function test_the_content_security_policy_only_reports_and_names_the_origins_the_pages_use(): void
+    public function test_the_content_security_policy_is_enforced_and_allows_no_third_party_script(): void
     {
         $r = $this->get('/');
 
-        $this->assertFalse($r->headers->has('Content-Security-Policy'), 'nothing is enforced yet');
-        $policy = (string) $r->headers->get('Content-Security-Policy-Report-Only');
+        $this->assertFalse($r->headers->has('Content-Security-Policy-Report-Only'), 'EA-7: enforced, not report-only');
+        $policy = (string) $r->headers->get('Content-Security-Policy');
         $this->assertStringContainsString("default-src 'self'", $policy);
         $this->assertStringContainsString('report-uri /csp-report', $policy);
         $this->assertStringContainsString("frame-ancestors 'self'", $policy);
         $this->assertStringContainsString("object-src 'none'", $policy);
         $this->assertStringContainsString("base-uri 'self'", $policy);
-        $this->assertStringContainsString("script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com", $policy);
+        $this->assertStringContainsString("script-src 'self' 'unsafe-inline' 'unsafe-eval';", $policy);
+        $this->assertStringNotContainsString('cdn.tailwindcss.com', $policy);
+        $this->assertStringContainsString("form-action 'self'", $policy);
         $this->assertStringContainsString('https://fonts.googleapis.com', $policy);
         $this->assertStringContainsString('https://fonts.gstatic.com', $policy);
         $this->assertStringContainsString("img-src 'self' data: blob: https://images.unsplash.com https://ui-avatars.com", $policy);
-        $this->assertStringContainsString("connect-src 'self' wss: https:", $policy);
+        $this->assertStringContainsString("connect-src 'self';", $policy);
     }
 
     public function test_violation_reports_are_accepted_without_a_session_and_keep_only_the_directive_and_host(): void

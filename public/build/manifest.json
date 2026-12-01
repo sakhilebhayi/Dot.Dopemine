@@ -1,11 +1,20 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-CNax6vxF.css",
+    "file": "assets/app-6Q19aVVt.css",
     "name": "app",
     "names": [
       "app.css"
     ],
     "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/css/control-room.css": {
+    "file": "assets/control-room-CSZyvgCt.css",
+    "name": "control-room",
+    "names": [
+      "control-room.css"
+    ],
+    "src": "resources/css/control-room.css",
     "isEntry": true
   },
   "resources/js/app.js": {
