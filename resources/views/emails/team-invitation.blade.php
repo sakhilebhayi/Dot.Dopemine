@@ -11,7 +11,7 @@
 {{ __('If you already have an account, you may accept this invitation by clicking the button below:') }}
 
 @else
-{{ __('You may accept this invitation by clicking the button below:') }}
+{{ __('Dot.Dopemine accounts are opened for you by the Dot team; you cannot create one yourself here. If you already have one, accept the invitation with the button below. If you do not, reply to the person who invited you so they can ask for one.') }}
 @endif
 
 

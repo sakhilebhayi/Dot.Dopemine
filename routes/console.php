@@ -43,3 +43,11 @@ Schedule::call(fn () => Cache::forever(SchedulerProbeController::SCHEDULER_KEY, 
 // share one host, so each one backs up at its own minute. No-op on other
 // database drivers. See docs/superpowers or the deploy README for restore.
 Schedule::command(BackupSqliteDatabase::class)->dailyAt('02:25')->onOneServer();
+
+// EA-8: queued mail (password resets, team invitations) needs a worker. The shared host has no supervisor, so the
+// scheduler starts one each minute that drains the queue and exits; `queue:work` is on the essential-only cron list
+// (config/dot_cron.php `always`), so it keeps running under the owner's cron order.
+Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->name('queue-worker');

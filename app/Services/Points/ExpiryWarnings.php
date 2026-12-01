@@ -130,7 +130,14 @@ class ExpiryWarnings
         $recipient = $this->recipients->for($warning->user_uuid);
 
         if ($recipient === null) {
+            // EM-04: a person who has become unaddressable costs an attempt like any other failure, so the warning
+            // backs off and is given up on (`failed`, `unaddressable`) instead of being retried every hour for ever.
             $summary['unaddressable']++;
+            $attempts = $warning->attempts + 1;
+            $minutes = ExpiryWarning::backoffMinutesAfter($attempts);
+            $warning->forceFill($minutes === null
+                ? ['status' => ExpiryWarning::FAILED, 'attempts' => $attempts, 'next_attempt_at' => null, 'last_error' => 'unaddressable']
+                : ['attempts' => $attempts, 'next_attempt_at' => now()->addMinutes($minutes), 'last_error' => 'unaddressable'])->save();
 
             return null;
         }
