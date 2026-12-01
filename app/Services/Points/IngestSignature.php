@@ -94,7 +94,7 @@ class IngestSignature
     {
         $store = (string) config('cache.default');
 
-        if (config("cache.stores.{$store}.driver") !== 'database' || random_int(1, 100) !== 1) {
+        if (config("cache.stores.{$store}.driver") !== 'database' || random_int(1, max(1, (int) config('points.ingest.nonce_sweep_odds', 100))) !== 1) {
             return;
         }
 

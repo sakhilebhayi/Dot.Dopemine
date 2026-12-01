@@ -37,6 +37,13 @@ class RewardRedemptions
         }
 
         return DB::transaction(function () use ($userUuid, $reward, $idempotencyKey) {
+            // Lock order everywhere: the person's ledger account first, then the reward row (stock).
+            $this->ledger->lockAccount($userUuid);
+
+            if (($existing = Redemption::where('idempotency_key', $idempotencyKey)->first()) !== null) {
+                return $existing;
+            }
+
             if ($reward->monthly_cap !== null) {
                 $taken = Redemption::where('reward_id', $reward->id)
                     ->whereNotIn('status', ['failed', 'cancelled'])
@@ -91,6 +98,8 @@ class RewardRedemptions
     public function fail(Redemption $redemption, string $note, bool $cancelled = false): Redemption
     {
         DB::transaction(function () use ($redemption, $note, $cancelled): void {
+            $this->ledger->lockAccount($redemption->user_uuid);
+
             $claimed = Redemption::whereKey($redemption->id)->where('status', 'pending')
                 ->update(['status' => $cancelled ? 'cancelled' : 'failed', 'note' => $note, 'updated_at' => now()]);
 

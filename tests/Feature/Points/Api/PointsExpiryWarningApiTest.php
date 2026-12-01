@@ -47,7 +47,7 @@ class PointsExpiryWarningApiTest extends TestCase
     {
         $user = (string) Str::uuid();
         $entry = $this->ledger->award($user, RewardRule::current('infodot.answer.published'), "infodot:answer:{$label}", "evt-{$label}-".Str::random(5))->entry;
-        DB::table('ledger_entries')->where('id', $entry->id)->update(['expires_at' => now()->addDays($days)]); // test setup only: the model refuses edits
+        $this->rewriteLedgerForTest(fn () => DB::table('ledger_entries')->where('id', $entry->id)->update(['expires_at' => now()->addDays($days)])); // test setup only: the model refuses edits
 
         return [$user, $entry->fresh()];
     }
@@ -137,7 +137,7 @@ class PointsExpiryWarningApiTest extends TestCase
         $this->signed('GET', '/api/points/expiry-warnings')->assertOk();
 
         $this->ledger->redeem($spentUser, (int) $spentLot->points, 'spend-all');
-        DB::table('ledger_entries')->where('id', $lapsedLot->id)->update(['expires_at' => now()->subMinute()]);
+        $this->rewriteLedgerForTest(fn () => DB::table('ledger_entries')->where('id', $lapsedLot->id)->update(['expires_at' => now()->subMinute()]));
 
         $rows = $this->signed('GET', '/api/points/expiry-warnings')->json();
 
