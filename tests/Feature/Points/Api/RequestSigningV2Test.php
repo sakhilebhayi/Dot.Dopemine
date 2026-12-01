@@ -165,7 +165,7 @@ class RequestSigningV2Test extends TestCase
 
     public function test_expired_nonces_are_swept_from_the_database_cache_and_live_ones_kept(): void
     {
-        config(['cache.default' => 'database']);
+        config(['cache.default' => 'database', 'points.ingest.nonce_sweep_odds' => 1]);
         $prefix = (string) config('cache.prefix', '');
         \DB::table('cache')->insert([
             ['key' => $prefix.'points:nonce:infodot:old', 'value' => 'i:1;', 'expiration' => now()->subHour()->timestamp],
@@ -173,10 +173,8 @@ class RequestSigningV2Test extends TestCase
             ['key' => $prefix.'something-else', 'value' => 'i:1;', 'expiration' => now()->subHour()->timestamp],
         ]);
 
-        // The sweep runs on about one request in a hundred; send enough that it certainly runs at least once.
-        for ($i = 0; $i < 400 && \DB::table('cache')->where('key', $prefix.'points:nonce:infodot:old')->exists(); $i++) {
-            $this->v2('GET', '/api/points/rewards')->assertOk();
-        }
+        // In production the sweep runs on about one request in a hundred; here on every request.
+        $this->v2('GET', '/api/points/rewards')->assertOk();
 
         $this->assertFalse(\DB::table('cache')->where('key', $prefix.'points:nonce:infodot:old')->exists());
         $this->assertTrue(\DB::table('cache')->where('key', $prefix.'points:nonceXinfodot:other')->exists(), 'only the exact prefix is swept');

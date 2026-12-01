@@ -90,6 +90,10 @@ jobs:
           $PHP artisan view:cache
           $PHP artisan event:cache
 
+          # EA-2: prove the points ledger is intact after the release (read-only; entry ids and counts only, no
+          # personal data in this public log). A failure is a warning: the release is already in place.
+          $PHP artisan points:reconcile || echo "::warning::points:reconcile found ledger problems; see /guardian/health (points_ledger)"
+
           # Keep docroot asset links current (idempotent).
           for target in build images favicon.ico favicon-16x16.png favicon-32x32.png apple-touch-icon.png robots.txt; do
             ln -sfn "dopemine/public/${target}" "$DOCROOT/${target}"

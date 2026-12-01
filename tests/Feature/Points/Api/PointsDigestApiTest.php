@@ -49,7 +49,7 @@ class PointsDigestApiTest extends TestCase
     private function awardAt(string $user, string $when, string $rule = 'infodot.answer.published', ?int $points = null): LedgerEntry
     {
         $entry = $this->ledger->award($user, RewardRule::current($rule), 'ref-'.Str::random(8), 'evt-'.Str::random(12), $points)->entry;
-        DB::table('ledger_entries')->where('id', $entry->id)->update(['created_at' => $when]); // test setup only: the model refuses edits
+        $this->rewriteLedgerForTest(fn () => DB::table('ledger_entries')->where('id', $entry->id)->update(['created_at' => $when])); // test setup only: the model refuses edits
 
         return $entry->fresh();
     }
@@ -57,7 +57,7 @@ class PointsDigestApiTest extends TestCase
     private function reverseAt(LedgerEntry $award, string $when): void
     {
         $reversal = $this->ledger->reverse($award, 'duplicate', 'rev-'.Str::random(8))['entry'];
-        DB::table('ledger_entries')->where('id', $reversal->id)->update(['created_at' => $when]);
+        $this->rewriteLedgerForTest(fn () => DB::table('ledger_entries')->where('id', $reversal->id)->update(['created_at' => $when]));
     }
 
     // ---- signature ------------------------------------------------------------------------------------------
@@ -134,7 +134,7 @@ class PointsDigestApiTest extends TestCase
         $this->awardAt($user, '2026-10-05 10:00:00');
         $spent = $this->ledger->redeem($user, 3, 'spend-2');
         $refund = $this->ledger->refund($spent, 'refund-2', 'failed redemption');
-        DB::table('ledger_entries')->where('id', $refund->id)->update(['created_at' => '2026-10-14 09:00:00']);
+        $this->rewriteLedgerForTest(fn () => DB::table('ledger_entries')->where('id', $refund->id)->update(['created_at' => '2026-10-14 09:00:00']));
 
         $this->signed('GET', '/api/points/digests?period=week')->assertOk()->assertExactJson([]);
     }
@@ -204,7 +204,7 @@ class PointsDigestApiTest extends TestCase
     {
         $user = (string) Str::uuid();
         $award = $this->awardAt($user, '2026-10-14 09:00:00');
-        DB::table('ledger_entries')->where('id', $award->id)->update(['expires_at' => now()->addDays(10)]);
+        $this->rewriteLedgerForTest(fn () => DB::table('ledger_entries')->where('id', $award->id)->update(['expires_at' => now()->addDays(10)]));
 
         $row = $this->signed('GET', '/api/points/digests?period=week')->json('0');
 

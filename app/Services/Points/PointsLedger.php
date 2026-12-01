@@ -8,6 +8,7 @@ use App\Models\RewardRule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The only writer of the Dot Points ledger.
@@ -46,6 +47,12 @@ class PointsLedger
         $amount = $this->resolvePoints($rule, $points);
 
         return DB::transaction(function () use ($userUuid, $rule, $contributionRef, $idempotencyKey, $amount, $meta, $platform) {
+            $this->lockAccount($userUuid);
+
+            if (($existing = LedgerEntry::where('idempotency_key', $idempotencyKey)->first()) !== null) {
+                return new AwardOutcome(AwardOutcome::DUPLICATE, $existing);
+            }
+
             $already = LedgerEntry::where('type', LedgerEntry::AWARD)
                 ->where('rule_key', $rule->key)
                 ->where('contribution_ref', $contributionRef)
@@ -71,7 +78,7 @@ class PointsLedger
                 return new AwardOutcome(AwardOutcome::DAILY_CAP);
             }
 
-            $entry = LedgerEntry::create([
+            $entry = $this->append([
                 'user_uuid' => $userUuid,
                 'type' => LedgerEntry::AWARD,
                 'points' => $amount,
@@ -140,6 +147,13 @@ class PointsLedger
         }
 
         return DB::transaction(function () use ($userUuid, $points, $idempotencyKey, $reason, $meta) {
+            $this->lockAccount($userUuid);
+
+            $done = LedgerEntry::where('user_uuid', $userUuid)->keyPrefix($idempotencyKey.':')->get();
+            if ($done->isNotEmpty()) {
+                return $done->all();
+            }
+
             $lots = $this->openLots($userUuid);
             $available = (int) $lots->sum('remaining');
 
@@ -156,7 +170,7 @@ class PointsLedger
                 }
 
                 $take = min($need, $lot->remaining);
-                $entries[] = LedgerEntry::create([
+                $entries[] = $this->append([
                     'user_uuid' => $userUuid,
                     'type' => LedgerEntry::REDEEM,
                     'points' => -$take,
@@ -180,28 +194,36 @@ class PointsLedger
      */
     public function refund(array $redeemEntries, string $idempotencyKey, string $reason): ?LedgerEntry
     {
-        if (($existing = LedgerEntry::where('idempotency_key', $idempotencyKey)->first()) !== null) {
-            return $existing;
-        }
-
-        $points = -array_sum(array_map(fn (LedgerEntry $e) => $e->points, $redeemEntries));
-
-        if ($points <= 0) {
+        if ($redeemEntries === []) {
             return null;
         }
 
-        $first = $redeemEntries[0];
-        $original = LedgerEntry::find($first->lot_id);
-        $expires = $original && $original->expires_at->isFuture() ? $original->expires_at : now()->addDays(30);
+        return DB::transaction(function () use ($redeemEntries, $idempotencyKey, $reason): ?LedgerEntry {
+            $this->lockAccount($redeemEntries[0]->user_uuid);
 
-        return LedgerEntry::create([
-            'user_uuid' => $first->user_uuid,
-            'type' => LedgerEntry::REFUND,
-            'points' => $points,
-            'idempotency_key' => $idempotencyKey,
-            'expires_at' => $expires,
-            'reason' => $reason,
-        ]);
+            if (($existing = LedgerEntry::where('idempotency_key', $idempotencyKey)->first()) !== null) {
+                return $existing;
+            }
+
+            $points = -array_sum(array_map(fn (LedgerEntry $e) => $e->points, $redeemEntries));
+
+            if ($points <= 0) {
+                return null;
+            }
+
+            $first = $redeemEntries[0];
+            $original = LedgerEntry::find($first->lot_id);
+            $expires = $original && $original->expires_at->isFuture() ? $original->expires_at : now()->addDays(30);
+
+            return $this->append([
+                'user_uuid' => $first->user_uuid,
+                'type' => LedgerEntry::REFUND,
+                'points' => $points,
+                'idempotency_key' => $idempotencyKey,
+                'expires_at' => $expires,
+                'reason' => $reason,
+            ]);
+        });
     }
 
     /**
@@ -219,6 +241,12 @@ class PointsLedger
         }
 
         return DB::transaction(function () use ($award, $reason, $idempotencyKey) {
+            $this->lockAccount($award->user_uuid);
+
+            if (($existing = LedgerEntry::where('idempotency_key', $idempotencyKey)->first()) !== null) {
+                return ['reversed' => -$existing->points, 'unrecovered' => (int) ($existing->meta['unrecovered'] ?? 0), 'entry' => $existing];
+            }
+
             if (LedgerEntry::where('lot_id', $award->id)->where('type', LedgerEntry::REVERSE)->exists()) {
                 return ['reversed' => 0, 'unrecovered' => 0, 'entry' => null];
             }
@@ -228,7 +256,7 @@ class PointsLedger
             $entry = null;
 
             if ($remaining > 0) {
-                $entry = LedgerEntry::create([
+                $entry = $this->append([
                     'user_uuid' => $award->user_uuid,
                     'type' => LedgerEntry::REVERSE,
                     'points' => -$remaining,
@@ -243,7 +271,7 @@ class PointsLedger
                 ]);
             } else {
                 // Nothing left to take back; still record the decision and the amount already spent or expired.
-                $entry = LedgerEntry::create([
+                $entry = $this->append([
                     'user_uuid' => $award->user_uuid,
                     'type' => LedgerEntry::REVERSE,
                     'points' => 0,
@@ -271,14 +299,62 @@ class PointsLedger
             ->each(fn (LedgerEntry $lot) => $lot->setAttribute('remaining', (int) $lot->remaining))
             ->filter(fn (LedgerEntry $lot) => $lot->remaining > 0)
             ->each(function (LedgerEntry $lot) use (&$count): void {
-                $created = LedgerEntry::firstOrCreate(
-                    ['idempotency_key' => 'expire:'.$lot->id],
-                    ['user_uuid' => $lot->user_uuid, 'type' => LedgerEntry::EXPIRE, 'points' => -$lot->remaining, 'lot_id' => $lot->id, 'reason' => 'Expired 12 months after it was granted.'],
-                );
-                $count += $created->wasRecentlyCreated ? 1 : 0;
+                DB::transaction(function () use ($lot, &$count): void {
+                    $this->lockAccount($lot->user_uuid);
+
+                    // Re-read under the lock: a spend or reversal may have emptied the lot since the scan.
+                    $remaining = $this->remaining($lot);
+                    if ($remaining <= 0 || LedgerEntry::where('idempotency_key', 'expire:'.$lot->id)->exists()) {
+                        return;
+                    }
+
+                    $this->append(['user_uuid' => $lot->user_uuid, 'type' => LedgerEntry::EXPIRE, 'points' => -$remaining, 'lot_id' => $lot->id, 'idempotency_key' => 'expire:'.$lot->id, 'reason' => 'Expired 12 months after it was granted.']);
+                    $count++;
+                });
             });
 
         return $count;
+    }
+
+    /**
+     * Take the person's account lock for the rest of the transaction. Every write to a person's ledger takes it first,
+     * BEFORE reading their balance, so writes for one person run one after another on every database: a row lock on
+     * MySQL and PostgreSQL, and on SQLite the write itself takes the database write lock up front (a read-then-write
+     * transaction there would otherwise fail with "database is locked" when two overlap).
+     *
+     * @return string the hash of the person's newest entry ('' for a person with no entries yet)
+     */
+    public function lockAccount(string $userUuid): string
+    {
+        abort_unless(DB::transactionLevel() > 0, 500, 'The ledger account lock is only taken inside a transaction.');
+
+        DB::table('ledger_accounts')->insertOrIgnore(['user_uuid' => $userUuid, 'head_hash' => '', 'entries' => 0, 'updated_at' => now()]);
+        DB::table('ledger_accounts')->where('user_uuid', $userUuid)->update(['updated_at' => now()]);
+
+        return (string) DB::table('ledger_accounts')->where('user_uuid', $userUuid)->lockForUpdate()->value('head_hash');
+    }
+
+    /**
+     * Write one entry, chained to the person's previous entry: `hash` = SHA-256 over the previous hash and every stored
+     * field (LedgerChain), so an entry edited or removed outside the application is detected by `points:reconcile`.
+     * Only ever called with the person's account lock held (lockAccount).
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function append(array $attributes): LedgerEntry
+    {
+        $previous = $this->lockAccount((string) $attributes['user_uuid']);
+
+        $entry = new LedgerEntry($attributes);
+        $entry->uuid ??= (string) Str::uuid();
+        $entry->created_at ??= now();
+        $entry->prev_hash = $previous;
+        $entry->hash = LedgerChain::hash($previous, $entry->getAttributes());
+        $entry->save();
+
+        DB::table('ledger_accounts')->where('user_uuid', $entry->user_uuid)->update(['head_hash' => $entry->hash, 'entries' => DB::raw('entries + 1'), 'updated_at' => now()]);
+
+        return $entry;
     }
 
     /** Points left in a lot (it plus everything that drew on it). */

@@ -97,7 +97,7 @@ class PairDecayTest extends TestCase
             $this->accept($this->b, $this->a);
         }
         // the model refuses updates, so age the rows underneath it
-        DB::table('ledger_entries')->update(['created_at' => now()->subDays(40)]);
+        $this->rewriteLedgerForTest(fn () => DB::table('ledger_entries')->update(['created_at' => now()->subDays(40)]));
 
         $this->assertSame(10, $this->accept($this->a, $this->b)->entry->points);
     }

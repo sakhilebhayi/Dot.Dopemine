@@ -53,7 +53,7 @@ class ExpiryWarningDeliveryTest extends TestCase
         $this->book->addresses[$user] = "person-{$label}@example.test";
 
         $entry = $this->ledger->award($user, RewardRule::current('infodot.answer.published'), "infodot:answer:{$label}", "evt-{$label}-".Str::random(5))->entry;
-        DB::table('ledger_entries')->where('id', $entry->id)->update(['expires_at' => now()->addDays($days)]); // test setup only: the model refuses edits
+        $this->rewriteLedgerForTest(fn () => DB::table('ledger_entries')->where('id', $entry->id)->update(['expires_at' => now()->addDays($days)])); // test setup only: the model refuses edits
 
         return [$user, $entry->fresh()];
     }
