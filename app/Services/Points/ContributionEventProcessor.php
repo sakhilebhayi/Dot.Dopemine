@@ -156,6 +156,7 @@ class ContributionEventProcessor
             return ['outcome' => $result->status, 'detail' => match ($result->status) {
                 AwardOutcome::DAILY_CAP => 'The daily cap for this rule is reached. It stays waiting for approval.',
                 AwardOutcome::PAIR_LIMITED => 'These two accounts have rewarded each other repeatedly in the last 30 days; this award would pay nothing. It stays waiting for approval.',
+                AwardOutcome::ACTOR_LIMITED => 'The approver has reached their daily limit of awards. It stays waiting for approval.',
                 default => null,
             }];
         });
@@ -503,7 +504,11 @@ class ContributionEventProcessor
 
         $result = $this->ledger->award($contribution->user_uuid, $rule, $contribution->ref, $event['event_id'], null, ['accepted_by' => $actor], approved: true, platform: $contribution->platform);
 
-        return ['outcome' => $result->status, 'detail' => $result->status === AwardOutcome::PAIR_LIMITED ? 'These two accounts have rewarded each other repeatedly in the last 30 days; this acceptance pays nothing.' : null];
+        return ['outcome' => $result->status, 'detail' => match ($result->status) {
+            AwardOutcome::PAIR_LIMITED => 'These two accounts have rewarded each other repeatedly in the last 30 days; this acceptance pays nothing.',
+            AwardOutcome::ACTOR_LIMITED => 'The person who accepted it has reached their daily limit of awards; this acceptance pays nothing.',
+            default => null,
+        }];
     }
 
     /** Takes back the unspent part of the points a contribution earned under one rule (or all rules). */

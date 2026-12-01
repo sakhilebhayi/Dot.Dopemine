@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\Points\AbuseController;
 use App\Http\Controllers\Admin\Points\ApprovalsController;
 use App\Http\Controllers\Admin\Points\AuditController;
 use App\Http\Controllers\Admin\Points\LedgerExplorerController;
@@ -105,5 +106,6 @@ Route::middleware([
     Route::post('/rewards/{reward}/reinstate', [RewardsController::class, 'reinstate'])->name('rewards.reinstate');
 
     Route::get('/ledger', [LedgerExplorerController::class, 'index'])->name('ledger');
+    Route::get('/abuse', [AbuseController::class, 'index'])->name('abuse');
     Route::get('/audit', [AuditController::class, 'index'])->name('audit');
 });

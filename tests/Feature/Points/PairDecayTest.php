@@ -31,6 +31,10 @@ class PairDecayTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Pair decay in isolation: the per-actor limits (EA-3, ActorLimitsTest) and the accepted-answer cap would stop these same-day series first.
+        config(['points.actor_limits.enabled' => false]);
+        RewardRule::revise('infodot.answer.accepted', ['daily_cap_points' => null]);
+        RewardRule::revise('infodot.solution.verified', ['daily_cap_points' => null]);
         $this->seed(RewardRuleSeeder::class);
         $this->ledger = app(PointsLedger::class);
         $this->a = (string) Str::uuid();

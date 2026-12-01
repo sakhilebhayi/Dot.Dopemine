@@ -29,6 +29,8 @@ class PointsRedemptionApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Fixture: this test funds several 10-point lots in one day: lift the accepted-answer daily cap (EA-3) for it.
+        RewardRule::revise('infodot.answer.accepted', ['daily_cap_points' => null]);
         config(['points.ingest.secrets.infodot' => self::SECRET]);
         $this->alice = (string) Str::uuid();
         $this->bob = (string) Str::uuid();

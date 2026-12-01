@@ -79,6 +79,7 @@
                     'rules' => 'Reward rules',
                     'rewards' => 'Rewards catalogue',
                     'ledger' => 'Ledger explorer',
+                    'abuse' => 'Abuse signals',
                     'audit' => 'Audit log',
                 ] as $name => $label)
                     <li><a href="{{ route('admin.points.'.$name) }}" @if ($section === $name) aria-current="page" @endif>{{ $label }}</a></li>

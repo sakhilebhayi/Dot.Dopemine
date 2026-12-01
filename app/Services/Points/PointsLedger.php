@@ -78,6 +78,10 @@ class PointsLedger
                 return new AwardOutcome(AwardOutcome::DAILY_CAP);
             }
 
+            if ($this->actorLimitReached($userUuid, $meta)) {
+                return new AwardOutcome(AwardOutcome::ACTOR_LIMITED);
+            }
+
             $entry = $this->append([
                 'user_uuid' => $userUuid,
                 'type' => LedgerEntry::AWARD,
@@ -398,6 +402,34 @@ class PointsLedger
         $multiplier = (float) $steps[min($count - $free, count($steps) - 1)];
 
         return $multiplier >= 1.0 ? null : ['count' => $count, 'multiplier' => $multiplier];
+    }
+
+    /**
+     * Whether the person who accepted, verified or approved this award (EA-3, G-01/G-02) has already caused their share
+     * of awards today: in total across everyone (`max_awards_per_day`), or to this one author (`max_awards_per_author_per_day`).
+     * One-way help is still never reduced (owner decision, pair decay); this only stops one account from paying out
+     * without limit, which is what a second account set up to accept or verify someone's work would do.
+     * Back-office approvals (`admin:...`) are not limited.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    private function actorLimitReached(string $userUuid, array $meta): bool
+    {
+        $actor = $meta['accepted_by'] ?? $meta['verified_by'] ?? $meta['approved_by'] ?? null;
+        $limits = (array) config('points.actor_limits');
+
+        if (! ($limits['enabled'] ?? false) || ! is_string($actor) || $actor === '' || str_starts_with($actor, 'admin:')) {
+            return false;
+        }
+
+        $today = LedgerEntry::where('type', LedgerEntry::AWARD)->where('created_at', '>=', now()->startOfDay())
+            ->where(fn ($q) => $q->where('meta->accepted_by', $actor)->orWhere('meta->verified_by', $actor)->orWhere('meta->approved_by', $actor));
+
+        if ((clone $today)->count() >= (int) ($limits['max_awards_per_day'] ?? PHP_INT_MAX)) {
+            return true;
+        }
+
+        return (clone $today)->where('user_uuid', $userUuid)->count() >= (int) ($limits['max_awards_per_author_per_day'] ?? PHP_INT_MAX);
     }
 
     /** Live awards (not reversed) to `$author` since `$since` that `$actor` accepted, verified or approved. */
