@@ -36,6 +36,10 @@ class RewardRedemptions
             throw new RewardNotAvailable('This reward is not available.');
         }
 
+        if (ClosedAccounts::isClosed($userUuid)) {
+            throw new RewardNotAvailable('This account was closed.');
+        }
+
         return DB::transaction(function () use ($userUuid, $reward, $idempotencyKey) {
             // Lock order everywhere: the person's ledger account first, then the reward row (stock).
             $this->ledger->lockAccount($userUuid);

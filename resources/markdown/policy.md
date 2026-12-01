@@ -1,4 +1,4 @@
-_Last updated: 6 August 2026_
+_Last updated: 1 December 2026_
 
 This Privacy Policy explains how **BluePin Inc** ("BluePin", "we", "us", "our"), the company responsible for Dot.Dopemine, collects, uses, stores, and shares personal information when you use Dot.Dopemine and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
 
@@ -34,13 +34,25 @@ When you use another Dot Ecosystem platform to sign in to Dot.Dopemine (or vice 
 
 Because Dot.Dopemine's mechanics are deployed on other Dot Ecosystem platforms, your engagement activity on a given platform (for example, a streak on Dot.Farms) is shared back to that platform so it can display it to you. We don't sell this data or share it outside the Dot Ecosystem.
 
+## 6A. Dot Points
+
+Dot.Dopemine keeps the Dot Points ledger for the Dot Ecosystem. When you contribute on InfoDot (for example an answer that is accepted, a solution that is verified, or a seminar you host), InfoDot tells Dot.Dopemine what happened, and Dot.Dopemine records the points it is worth.
+
+- **What we hold:** a random account identifier that only InfoDot can link to you, a reference to the contribution (not its content), who accepted, verified or approved it (by the same kind of identifier), the points, the rule that awarded them, when, and what you spent them on. We do not hold your name, email address or what you wrote.
+- **Why:** to award, show and let you spend your points, and to protect the scheme from abuse (daily limits, and checks for accounts that reward each other).
+- **Who sees it:** InfoDot, to show your balance and history to you; our administrators, to fulfil rewards and investigate abuse.
+- **Expiry heads-ups and summaries:** InfoDot sends these to you. If the Dot.Notify delivery path is switched on, your email address is passed to Dot.Notify for that one message and is not stored by Dot.Dopemine.
+- **Points have no cash value**, cannot be transferred, and lapse 12 months after they are awarded.
+
 ## 7. Cookies
 
 Dot.Dopemine uses a small number of strictly necessary cookies to keep you signed in and to protect your account and forms from cross-site attacks. See our [Cookie Policy](/cookies) for the full list and what each one does.
 
 ## 8. How long we keep your information
 
-We keep your account and team data for as long as your account is active. Engagement history is retained for as long as the connected platform keeps using it. If you delete your account, we remove your personal account information within a reasonable period.
+We keep your account and team data for as long as your account is active. If you delete your Dot.Dopemine account, your account details are removed at once; mechanic outcomes and wellbeing observations you recorded are shared evidence for other teams and stay, without your name. A team you own that has other members is handed to one of them rather than deleted.
+
+The Dot Points ledger is an audit record: entries are never edited or deleted, so that every balance can be explained. When you close your InfoDot account, InfoDot tells Dot.Dopemine: from then on nothing is awarded to, spent by or sent to that identifier, and pending expiry heads-ups and summaries are withdrawn. Because InfoDot erases the link between the identifier and you, what remains in the ledger no longer identifies you.
 
 ## 9. How we protect your information
 
