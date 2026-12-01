@@ -97,7 +97,7 @@ class RewardRedemptions
             abort_unless($claimed === 1, 422, 'Only a pending redemption can be failed or cancelled.');
 
             $entries = LedgerEntry::where('user_uuid', $redemption->user_uuid)
-                ->where('idempotency_key', 'like', 'redemption:'.$redemption->idempotency_key.':%')->get()->all();
+                ->keyPrefix('redemption:'.$redemption->idempotency_key.':')->get()->all();
 
             $this->ledger->refund($entries, 'refund:'.$redemption->uuid, $note);
 

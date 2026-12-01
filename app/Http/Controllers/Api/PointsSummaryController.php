@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\LedgerEntry;
 use App\Models\RewardRule;
-use App\Services\Points\IngestSignature;
 use App\Services\Points\PointsLedger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +19,6 @@ class PointsSummaryController extends Controller
 {
     public function __invoke(Request $request, string $userUuid, PointsLedger $ledger): JsonResponse
     {
-        abort_unless($this->signed($request), 401, 'Invalid signature.');
         abort_unless(preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $userUuid) === 1, 422);
 
         $lots = $ledger->openLots($userUuid);
@@ -44,16 +42,5 @@ class PointsSummaryController extends Controller
                 'expires_at' => $e->expires_at?->toIso8601String(),
             ])->values(),
         ]);
-    }
-
-    private function signed(Request $request): bool
-    {
-        foreach ((array) config('points.ingest.secrets') as $secret) {
-            if (IngestSignature::valid($request, (string) $secret)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

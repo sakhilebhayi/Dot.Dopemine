@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\VerifyPointsSignature;
 use App\Models\RewardEvent;
 use App\Services\Points\ContributionEventProcessor;
-use App\Services\Points\IngestSignature;
 use App\Services\Points\SeminarHostedGate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,9 +26,8 @@ class ContributionEventController extends Controller
 {
     public function __invoke(Request $request, ContributionEventProcessor $processor): JsonResponse
     {
-        $platform = $this->platformFor($request);
-
-        abort_if($platform === null, 401, 'Invalid signature.');
+        // Set by VerifyPointsSignature: the platform whose secret signed this request and which may award.
+        $platform = (string) $request->attributes->get(VerifyPointsSignature::PLATFORM_ATTRIBUTE);
 
         $data = Validator::make($request->json()->all(), [
             'event_id' => ['required', 'string', 'max:120'],
@@ -74,17 +73,5 @@ class ContributionEventController extends Controller
         ]);
 
         return response()->json(array_filter(['status' => $result['outcome'], 'detail' => $result['detail']], fn ($value) => $value !== null), 202);
-    }
-
-    /** The platform whose configured secret signed this request, or null. */
-    private function platformFor(Request $request): ?string
-    {
-        foreach ((array) config('points.ingest.secrets') as $platform => $secret) {
-            if (IngestSignature::valid($request, (string) $secret)) {
-                return (string) $platform;
-            }
-        }
-
-        return null;
     }
 }

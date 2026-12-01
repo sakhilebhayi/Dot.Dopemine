@@ -29,7 +29,7 @@ class PointsLedger
      * @param  int|null  $points  for a rule with a range (min_points..max_points): how many, clamped into the range
      * @param  array<string, mixed>  $meta
      */
-    public function award(string $userUuid, RewardRule $rule, string $contributionRef, string $idempotencyKey, ?int $points = null, array $meta = [], bool $approved = false): AwardOutcome
+    public function award(string $userUuid, RewardRule $rule, string $contributionRef, string $idempotencyKey, ?int $points = null, array $meta = [], bool $approved = false, ?string $platform = null): AwardOutcome
     {
         if (($existing = LedgerEntry::where('idempotency_key', $idempotencyKey)->first()) !== null) {
             return new AwardOutcome(AwardOutcome::DUPLICATE, $existing);
@@ -45,10 +45,11 @@ class PointsLedger
 
         $amount = $this->resolvePoints($rule, $points);
 
-        return DB::transaction(function () use ($userUuid, $rule, $contributionRef, $idempotencyKey, $amount, $meta) {
+        return DB::transaction(function () use ($userUuid, $rule, $contributionRef, $idempotencyKey, $amount, $meta, $platform) {
             $already = LedgerEntry::where('type', LedgerEntry::AWARD)
                 ->where('rule_key', $rule->key)
                 ->where('contribution_ref', $contributionRef)
+                ->when($platform !== null, fn ($q) => $q->where('platform', $platform))
                 ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('ledger_entries as r')->whereColumn('r.lot_id', 'ledger_entries.id')->where('r.type', LedgerEntry::REVERSE))
                 ->count();
 
@@ -77,6 +78,7 @@ class PointsLedger
                 'rule_key' => $rule->key,
                 'rule_version' => $rule->version,
                 'contribution_ref' => $contributionRef,
+                'platform' => $platform,
                 'idempotency_key' => $idempotencyKey,
                 'expires_at' => now()->addMonths(self::LIFETIME_MONTHS),
                 'meta' => $meta ?: null,
@@ -131,7 +133,7 @@ class PointsLedger
     {
         abort_if($points <= 0, 422, 'Redeem a positive number of points.');
 
-        $done = LedgerEntry::where('user_uuid', $userUuid)->where('idempotency_key', 'like', $idempotencyKey.':%')->get();
+        $done = LedgerEntry::where('user_uuid', $userUuid)->keyPrefix($idempotencyKey.':')->get();
 
         if ($done->isNotEmpty()) {
             return $done->all();
@@ -233,6 +235,7 @@ class PointsLedger
                     'rule_key' => $award->rule_key,
                     'rule_version' => $award->rule_version,
                     'contribution_ref' => $award->contribution_ref,
+                    'platform' => $award->platform,
                     'lot_id' => $award->id,
                     'idempotency_key' => $idempotencyKey,
                     'reason' => $reason,
@@ -247,6 +250,7 @@ class PointsLedger
                     'rule_key' => $award->rule_key,
                     'rule_version' => $award->rule_version,
                     'contribution_ref' => $award->contribution_ref,
+                    'platform' => $award->platform,
                     'lot_id' => $award->id,
                     'idempotency_key' => $idempotencyKey,
                     'reason' => $reason,

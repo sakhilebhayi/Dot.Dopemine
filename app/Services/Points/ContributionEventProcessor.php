@@ -138,7 +138,7 @@ class ContributionEventProcessor
             }
 
             $requested = isset($contribution->meta['pending_points']) ? (int) $contribution->meta['pending_points'] : null;
-            $result = $this->ledger->award($contribution->user_uuid, $rule, $contribution->ref, $idempotencyKey, $requested, ['approved_by' => $actor, 'via' => $via], approved: true);
+            $result = $this->ledger->award($contribution->user_uuid, $rule, $contribution->ref, $idempotencyKey, $requested, ['approved_by' => $actor, 'via' => $via], approved: true, platform: $contribution->platform);
 
             if ($result->awarded()) {
                 $this->recordApproval($contribution, $actor, $via, 'rewarded');
@@ -229,7 +229,7 @@ class ContributionEventProcessor
         // Only counts, for audit: no attendee identity and no text ever reaches the ledger.
         $meta = ['event' => $event['type'], 'attendee_count' => $facts['attendee_count'], 'rating_count' => $facts['rating_count'], 'average_rating' => $facts['average_rating']];
 
-        $result = $this->ledger->award($contribution->user_uuid, $rule, $ref, $event['event_id'], null, $meta, approved: true);
+        $result = $this->ledger->award($contribution->user_uuid, $rule, $ref, $event['event_id'], null, $meta, approved: true, platform: $contribution->platform);
 
         if ($result->awarded()) {
             $contribution->transitionTo('rewarded');
@@ -320,7 +320,7 @@ class ContributionEventProcessor
             'helpful_count' => is_numeric($facts['helpful_count'] ?? null) ? (int) $facts['helpful_count'] : null,
         ], fn ($value) => $value !== null);
 
-        $result = $this->ledger->award($contribution->user_uuid, $rule, $ref, $event['event_id'], $requested, $meta, approved: true);
+        $result = $this->ledger->award($contribution->user_uuid, $rule, $ref, $event['event_id'], $requested, $meta, approved: true, platform: $contribution->platform);
 
         if ($result->awarded()) {
             if ($rule->requires_approval) {
@@ -372,7 +372,7 @@ class ContributionEventProcessor
             return true;
         }
 
-        return LedgerEntry::where('type', LedgerEntry::AWARD)->where('rule_key', $ruleKey)->where('contribution_ref', $contribution->ref)
+        return LedgerEntry::where('type', LedgerEntry::AWARD)->where('rule_key', $ruleKey)->where('platform', $contribution->platform)->where('contribution_ref', $contribution->ref)
             ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('ledger_entries as r')->whereColumn('r.lot_id', 'ledger_entries.id')->where('r.type', LedgerEntry::REVERSE))
             ->exists();
     }
@@ -456,7 +456,7 @@ class ContributionEventProcessor
             }
         }
 
-        $result = $this->ledger->award($contribution->user_uuid, $rule, $ref, $event['event_id'], null, ['event' => $event['type']], approved: $approved);
+        $result = $this->ledger->award($contribution->user_uuid, $rule, $ref, $event['event_id'], null, ['event' => $event['type']], approved: $approved, platform: $contribution->platform);
 
         if ($result->awarded()) {
             $contribution->transitionTo('rewarded');
@@ -501,7 +501,7 @@ class ContributionEventProcessor
             return ['outcome' => 'no_points', 'detail' => 'The rule is switched off.'];
         }
 
-        $result = $this->ledger->award($contribution->user_uuid, $rule, $contribution->ref, $event['event_id'], null, ['accepted_by' => $actor], approved: true);
+        $result = $this->ledger->award($contribution->user_uuid, $rule, $contribution->ref, $event['event_id'], null, ['accepted_by' => $actor], approved: true, platform: $contribution->platform);
 
         return ['outcome' => $result->status, 'detail' => $result->status === AwardOutcome::PAIR_LIMITED ? 'These two accounts have rewarded each other repeatedly in the last 30 days; this acceptance pays nothing.' : null];
     }
@@ -512,7 +512,8 @@ class ContributionEventProcessor
         $ref = $event['contribution_ref'];
         $ruleKey = $event['facts']['rule_key'] ?? null;
 
-        $awards = LedgerEntry::where('type', LedgerEntry::AWARD)->where('contribution_ref', $ref)
+        // Only this platform's awards: another platform may use the same reference for something else.
+        $awards = LedgerEntry::where('type', LedgerEntry::AWARD)->where('platform', $platform)->where('contribution_ref', $ref)
             ->when($ruleKey, fn ($q) => $q->where('rule_key', $ruleKey))->get();
 
         if ($awards->isEmpty()) {

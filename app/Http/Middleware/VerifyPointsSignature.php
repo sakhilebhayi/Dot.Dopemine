@@ -8,16 +8,27 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The signature check for the server-to-server /api/points endpoints: the same scheme as the intake and the summary
- * (`X-InfoDot-Timestamp` + `X-InfoDot-Signature`, HMAC-SHA256 over `{timestamp}.{raw body}`, 300 s window, one
- * secret per platform). A GET has no body, so it is signed over the empty string, exactly like the summary.
+ * The signature and permission check for every server-to-server points endpoint (see IngestSignature for the scheme).
+ *
+ * The calling platform is the one whose secret signed the request, never a field in it. It must also hold the
+ * capability the route names (`award`, `spend`, `read`, `pull`; config `points.ingest.capabilities`), so a platform
+ * that may only award can never spend or read anyone's history. The platform is handed on as the request attribute
+ * `points_platform`.
  */
 class VerifyPointsSignature
 {
-    public function handle(Request $request, Closure $next): Response
+    public const PLATFORM_ATTRIBUTE = 'points_platform';
+
+    public function handle(Request $request, Closure $next, string $capability = 'read'): Response
     {
-        foreach ((array) config('points.ingest.secrets') as $secret) {
-            if (IngestSignature::valid($request, (string) $secret)) {
+        foreach ((array) config('points.ingest.secrets') as $platform => $secret) {
+            if (IngestSignature::valid($request, (string) $secret, (string) $platform)) {
+                if (! in_array($capability, (array) config('points.ingest.capabilities.'.$platform, []), true)) {
+                    return response()->json(['code' => 'forbidden_capability', 'message' => 'This platform may not do this.'], 403);
+                }
+
+                $request->attributes->set(self::PLATFORM_ATTRIBUTE, (string) $platform);
+
                 return $next($request);
             }
         }

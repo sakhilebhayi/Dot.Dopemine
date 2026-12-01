@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use LogicException;
@@ -43,6 +44,15 @@ class LedgerEntry extends Model
 
         static::updating(fn () => throw new LogicException('The points ledger is append-only: entries cannot be changed.'));
         static::deleting(fn () => throw new LogicException('The points ledger is append-only: entries cannot be deleted.'));
+    }
+
+    /**
+     * Entries whose idempotency key starts with exactly this text. A LIKE pattern would treat `_` and `%` in a caller's
+     * key as wildcards (and SQLite's LIKE ignores case), so one person's key could match another of their keys.
+     */
+    public function scopeKeyPrefix(Builder $query, string $prefix): void
+    {
+        $query->whereRaw('substr(idempotency_key, 1, ?) = ?', [strlen($prefix), $prefix]);
     }
 
     public function isLot(): bool

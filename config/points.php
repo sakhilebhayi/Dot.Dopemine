@@ -11,6 +11,15 @@ return [
         'secrets' => [
             'infodot' => env('DOPEMINE_INGEST_SECRET_INFODOT'),
         ],
+        // What each platform may do (least privilege, EA-1): `award` (report contributions), `spend` (redeem on behalf
+        // of a signed-in person), `read` (balances, history, price list, a person's redemptions), `pull` (expiry
+        // warnings and digests to deliver). A platform not listed here can do nothing, even with a valid signature.
+        'capabilities' => [
+            'infodot' => ['award', 'spend', 'read', 'pull'],
+        ],
+        // The original signature (timestamp + body only, no method, path, query or nonce). Accepted only during the
+        // migration to version 2; switch off once every platform signs v2 (docs/points-request-signing.md).
+        'accept_v1' => (bool) env('POINTS_SIGNATURE_ACCEPT_V1', true),
     ],
 
     /*
