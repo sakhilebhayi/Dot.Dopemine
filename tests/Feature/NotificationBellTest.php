@@ -10,7 +10,7 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * Generic notification bell coverage, adapted from Dot.Billing's version
+ * Generic notification bell coverage, adapted from a discontinued platform's version
  * (which exercised a billing-specific notification). Dot.Dopemine has no
  * automated notification triggers yet (see wiki.md roadmap), so this test
  * uses a small inline test notification instead.

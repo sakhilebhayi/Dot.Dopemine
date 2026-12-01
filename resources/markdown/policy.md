@@ -32,7 +32,7 @@ When you use another Dot Ecosystem platform to sign in to Dot.Dopemine (or vice 
 
 ## 6. Sharing with connected platforms
 
-Because Dot.Dopemine's mechanics are deployed on other Dot Ecosystem platforms, your engagement activity on a given platform (for example, a streak on Dot.Farms) is shared back to that platform so it can display it to you. We don't sell this data or share it outside the Dot Ecosystem.
+Because Dot.Dopemine's mechanics are deployed on other Dot Ecosystem platforms, your engagement activity on a given platform (for example, a streak on InfoDot) is shared back to that platform so it can display it to you. We don't sell this data or share it outside the Dot Ecosystem.
 
 ## 7. Cookies
 

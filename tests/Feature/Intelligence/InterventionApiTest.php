@@ -44,7 +44,7 @@ class InterventionApiTest extends TestCase
         $this->postJson('/api/intelligence/interventions', [])->assertUnauthorized();
     }
 
-    public function test_a_certified_mechanic_is_deployed(): void
+    public function test_a_certified_mechanic_is_acknowledged_not_claimed_as_deployed(): void
     {
         $this->actingAsService();
         Mechanic::factory()->certified()->create([
@@ -53,9 +53,10 @@ class InterventionApiTest extends TestCase
         ]);
 
         $this->postJson('/api/intelligence/interventions', $this->payload())
-            ->assertCreated()
-            ->assertJsonPath('data.execution_status', 'succeeded')
+            ->assertStatus(202)
+            ->assertJsonPath('data.execution_status', 'acknowledged')
             ->assertJsonPath('data.mechanic_ref', 'mech:milestone-recognition');
+        $this->assertDatabaseCount('mechanic_deployments', 0);
     }
 
     public function test_an_uncertified_mechanic_is_refused(): void

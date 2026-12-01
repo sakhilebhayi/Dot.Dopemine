@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Redemptions waiting for a person to deliver them (billing credit, capacity and marketplace items are fulfilled
- * by hand until Dot.Billing and the marketplace have hooks). Fulfilling closes the request; failing or cancelling
+ * by hand until Dot.Finance and the marketplace have hooks). Fulfilling closes the request; failing or cancelling
  * gives the points back through RewardRedemptions, which owns the ledger write. Pressing a button twice is safe:
  * a repeat of the same decision does nothing, and a contradicting one is refused.
  */

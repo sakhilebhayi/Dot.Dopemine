@@ -3,96 +3,24 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Laravel\Sanctum\PersonalAccessToken;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
+/**
+ * The old InfoDot launch door (`/auth/ecosystem`), retired in EA-5 (F-01). It redeemed a Sanctum handoff token from
+ * this app's own token table, which nothing ever writes to (Dopemine has its own database and issues no tokens), so it
+ * could never sign anyone in; it was dead attack surface. Sign-in from InfoDot is now the shared OIDC package
+ * (packages/dot-sso-client, `/sso/login`). Any request here, GET or POST, is sent to the sign-in page, which goes to
+ * InfoDot once DOTSSO_ENABLED is on. Nothing in the request is read: a token in it is neither used nor echoed.
+ */
 class EcosystemAuthController extends Controller
 {
-    /** A GET (an old link with the token in the URL) is not honoured: the token is never read. */
     public function legacy(): RedirectResponse
     {
-        return redirect()->to('/login');
+        return redirect()->to('/login', 303);
     }
 
-    /**
-     * Sign-in from InfoDot. The token arrives in the POST body of a form InfoDot's launch page posts here, so it
-     * is never in a URL (address bar, history, access logs, Referer). A refused sign-in lands on the plain login
-     * page: the credential is not shown, echoed, flashed or logged. A GET with ?token= is no longer honoured
-     * (the route sends it to the login page), and a token in the query string of a POST is ignored.
-     */
-    public function handle(Request $request): RedirectResponse
+    public function handle(): RedirectResponse
     {
-        if ($request->isMethod('post') && ! $this->postedFromInfoDot($request)) {
-            return $this->refused();
-        }
-
-        try {
-            return app()->call([$this, 'redeem'], ['request' => $request]);
-        } catch (HttpExceptionInterface $e) {
-            return $this->refused($e->getStatusCode() === 503);
-        }
-    }
-
-    /**
-     * Login CSRF: a form on another site could sign a visitor in as someone else (the attacker's own valid
-     * token). A browser names the page that posted a cross-site form in Origin, so only InfoDot's launch page,
-     * on this app's parent domain (tasks.infodot.co.za -> infodot.co.za), is accepted.
-     */
-    private function postedFromInfoDot(Request $request): bool
-    {
-        $origin = (string) $request->headers->get('Origin', '');
-        $host = $origin !== '' && $origin !== 'null'
-            ? parse_url($origin, PHP_URL_HOST)
-            : parse_url((string) $request->headers->get('Referer', ''), PHP_URL_HOST);
-
-        if (! is_string($host) || $host === '') {
-            return in_array($request->headers->get('Sec-Fetch-Site'), ['same-origin', 'same-site'], true);
-        }
-
-        $host = strtolower($host);
-
-        // When this app knows InfoDot's address, exactly that origin is accepted, not a sibling subdomain.
-        $infodot = parse_url((string) config('ecosystem.infodot.redeem_url', ''), PHP_URL_HOST);
-
-        if (is_string($infodot) && $infodot !== '') {
-            return $host === strtolower($infodot);
-        }
-
-        // An app without that setting falls back to its own parent domain.
-        $self = strtolower($request->getHost());
-        $parent = str_contains($self, '.') ? substr($self, strpos($self, '.') + 1) : $self;
-
-        return $host === $self || $host === $parent || str_ends_with($host, '.'.$parent);
-    }
-
-    private function refused(bool $unavailable = false): RedirectResponse
-    {
-        return redirect('/login', 303)->with('status', $unavailable
-            ? 'Sign-in through InfoDot is unavailable right now. Please try again in a moment.'
-            : 'We could not sign you in through InfoDot. Please open this app again from InfoDot.');
-    }
-
-    public function redeem(Request $request): RedirectResponse
-    {
-        $accessToken = PersonalAccessToken::findToken($request->post('token'));
-
-        abort_if(
-            ! $accessToken
-            || ! $accessToken->can('ecosystem:read')
-            || ($accessToken->expires_at && $accessToken->expires_at->isPast()),
-            403
-        );
-
-        /** @var User $user */
-        $user = $accessToken->tokenable;
-        $accessToken->delete();
-
-        Auth::login($user);
-
-        return redirect()->route('dashboard');
+        return $this->legacy();
     }
 }
