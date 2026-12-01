@@ -1,8 +1,9 @@
 name: Server Logs
 
-# Read-only: tail the newest Laravel log so failures are diagnosable
-# without shell access. Fixed command on purpose -- this workflow must
-# never become a general remote shell.
+# Read-only: summarise the newest Laravel log (counts and exception class
+# names only: this repository is public, so its logs are too) and prove the
+# backups ran. Fixed commands on purpose -- this workflow must never become a
+# general remote shell, and must never print log content.
 on:
   workflow_dispatch:
 
@@ -20,7 +21,10 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
 
-      - name: Tail log
+      # EA-6 (S-02): this repository is PUBLIC, so its Actions logs are public. The log itself is never printed:
+      # only counts per level and the class names of exceptions (no messages, no context, no ids). Read the full
+      # log on the host when you need it.
+      - name: Log summary (counts only)
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
               "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
@@ -33,8 +37,12 @@ jobs:
             echo "No log files in storage/logs."
             exit 0
           fi
-          echo "== $latest (last 120 lines)"
-          tail -120 "$latest"
+          echo "== $(basename "$latest"): $(wc -l < "$latest") lines, $(du -h "$latest" | cut -f1)"
+          for level in EMERGENCY ALERT CRITICAL ERROR WARNING; do
+            printf '%-9s %s\n' "$level" "$(grep -c "\.$level:" "$latest" || true)"
+          done
+          echo "== exception classes in the last 500 lines (count, class)"
+          tail -500 "$latest" | grep -oE '[A-Z][A-Za-z0-9_]*(\\[A-Z][A-Za-z0-9_]*)*(Exception|Error)\b' | sort | uniq -c | sort -rn | head -15 || true
           LOGS
 
       # Read-only: prove the nightly dopemine:backup-database ran (newest

@@ -8,6 +8,7 @@ use Database\Factories\MechanicDeploymentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use RuntimeException;
 
 /**
@@ -20,6 +21,18 @@ use RuntimeException;
  * Mechanic whose status is Certified — see the `creating` listener below.
  * This closes the loop opened in Mechanic::booted(): certification is
  * required to reach the catalog, and now it's also required to be *used*.
+ *
+ * @property int $id
+ * @property int $team_id
+ * @property int $mechanic_id
+ * @property DeploymentStatus $status
+ * @property Carbon $started_at
+ * @property Carbon|null $retired_at
+ * @property string|null $notes
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Team $team
+ * @property-read Mechanic|null $mechanic
  */
 class MechanicDeployment extends Model
 {
@@ -57,11 +70,13 @@ class MechanicDeployment extends Model
         });
     }
 
+    /** @return BelongsTo<Team, $this> */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
     }
 
+    /** @return BelongsTo<Mechanic, $this> */
     public function mechanic(): BelongsTo
     {
         return $this->belongsTo(Mechanic::class);

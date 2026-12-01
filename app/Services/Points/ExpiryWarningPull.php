@@ -5,6 +5,7 @@ namespace App\Services\Points;
 use App\Models\ExpiryWarning;
 use App\Models\LedgerEntry;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * The pull side of the expiry heads-up (POINTS_EXPIRY_DELIVERY=infodot): InfoDot asks which warnings are due, emails
@@ -100,6 +101,7 @@ class ExpiryWarningPull
                     'status' => ExpiryWarning::FAILED, 'attempts' => $warning->attempts + 1, 'next_attempt_at' => null, 'last_error' => 'permanent_failure',
                 ])->save(),
                 'retry' => $this->retry($warning),
+                default => throw new InvalidArgumentException("Unknown expiry warning outcome [{$outcome}]."),
             };
 
             return $warning->status;

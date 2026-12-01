@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * The pull side of the weekly / monthly summary (POINTS_DIGESTS_ENABLED). InfoDot asks which digests are due, sends
@@ -108,6 +109,7 @@ class DigestPull
                 ])->save(),
                 'skipped' => $digest->forceFill(['state' => PointsDigest::SKIPPED, 'next_attempt_at' => null, 'last_error' => null])->save(),
                 'retry' => $this->retry($digest),
+                default => throw new InvalidArgumentException("Unknown digest outcome [{$outcome}]."),
             };
 
             return $digest->state;
@@ -226,10 +228,8 @@ class DigestPull
     /** `infodot.answer.accepted` becomes "Answer accepted": no internal id leaves Dopemine. */
     private function humanise(string $ruleKey): string
     {
-        $parts = explode('.', $ruleKey);
-        $readable = count($parts) > 1 ? array_slice($parts, 1) : $parts;
-
-        return ucfirst(str_replace('_', ' ', implode(' ', $readable))) ?: 'Contribution';
+        // Everything after the platform prefix (the whole key when it has none), with dots and underscores as spaces.
+        return ucfirst(str_replace(['.', '_'], ' ', Str::after($ruleKey, '.'))) ?: 'Contribution';
     }
 
     /** @return array<string, mixed> */
