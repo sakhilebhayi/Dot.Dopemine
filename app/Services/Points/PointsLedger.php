@@ -8,6 +8,7 @@ use App\Models\RewardRule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\LazyCollection;
 use Illuminate\Support\Str;
 
 /**
@@ -299,25 +300,55 @@ class PointsLedger
     {
         $count = 0;
 
-        $this->lotsQuery(null)->where('expires_at', '<=', now())->get()
-            ->each(fn (LedgerEntry $lot) => $lot->setAttribute('remaining', (int) $lot->remaining))
-            ->filter(fn (LedgerEntry $lot) => $lot->remaining > 0)
-            ->each(function (LedgerEntry $lot) use (&$count): void {
-                DB::transaction(function () use ($lot, &$count): void {
-                    $this->lockAccount($lot->user_uuid);
+        // In chunks (EA-9, P-02): a ledger with years of lots is never read into memory in one query.
+        $due = $this->lotsQuery(null)->where('expires_at', '<=', now());
 
-                    // Re-read under the lock: a spend or reversal may have emptied the lot since the scan.
-                    $remaining = $this->remaining($lot);
-                    if ($remaining <= 0 || LedgerEntry::where('idempotency_key', 'expire:'.$lot->id)->exists()) {
-                        return;
-                    }
+        foreach ($this->inChunks($due) as $lot) {
+            $lot->setAttribute('remaining', (int) $lot->remaining);
+            if ($lot->remaining <= 0) {
+                continue;
+            }
 
-                    $this->append(['user_uuid' => $lot->user_uuid, 'type' => LedgerEntry::EXPIRE, 'points' => -$remaining, 'lot_id' => $lot->id, 'idempotency_key' => 'expire:'.$lot->id, 'reason' => 'Expired 12 months after it was granted.']);
-                    $count++;
-                });
+            DB::transaction(function () use ($lot, &$count): void {
+                $this->lockAccount($lot->user_uuid);
+
+                // Re-read under the lock: a spend or reversal may have emptied the lot since the scan.
+                $remaining = $this->remaining($lot);
+                if ($remaining <= 0 || LedgerEntry::where('idempotency_key', 'expire:'.$lot->id)->exists()) {
+                    return;
+                }
+
+                $this->append(['user_uuid' => $lot->user_uuid, 'type' => LedgerEntry::EXPIRE, 'points' => -$remaining, 'lot_id' => $lot->id, 'idempotency_key' => 'expire:'.$lot->id, 'reason' => 'Expired 12 months after it was granted.']);
+                $count++;
             });
+        }
 
         return $count;
+    }
+
+    /**
+     * Walks a lots query 200 rows at a time, by id, so a long list is never loaded whole. The cursor is the id, so work done while
+     * walking (an expiry row, a warning mark) cannot make a row repeat or be skipped.
+     *
+     * @return \Generator<int, LedgerEntry>
+     */
+    private function inChunks($query, int $size = 200): \Generator
+    {
+        $last = 0;
+
+        while (true) {
+            $batch = (clone $query)->where('ledger_entries.id', '>', $last)->orderBy('ledger_entries.id')->limit($size)->get();
+
+            foreach ($batch as $lot) {
+                yield $lot;
+            }
+
+            if ($batch->count() < $size) {
+                return;
+            }
+
+            $last = $batch->last()->id;
+        }
     }
 
     /**
@@ -457,16 +488,24 @@ class PointsLedger
     /**
      * Lots expiring within `$days` that the person has not yet been warned about (one heads-up per lot).
      *
-     * @return Collection<int, LedgerEntry>
+     * @return LazyCollection<int, LedgerEntry>
      */
-    public function dueForExpiryWarning(int $days = 30): Collection
+    public function dueForExpiryWarning(int $days = 30): LazyCollection
     {
-        return $this->lotsQuery(null)
+        $query = $this->lotsQuery(null)
             ->where('expires_at', '>', now())->where('expires_at', '<=', now()->addDays($days))
             ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('expiry_warnings')->whereColumn('expiry_warnings.lot_id', 'ledger_entries.id'))
-            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('closed_accounts')->whereColumn('closed_accounts.user_uuid', 'ledger_entries.user_uuid'))
-            ->get()->each(fn (LedgerEntry $lot) => $lot->setAttribute('remaining', (int) $lot->remaining))
-            ->filter(fn (LedgerEntry $lot) => $lot->remaining > 0)->values();
+            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('closed_accounts')->whereColumn('closed_accounts.user_uuid', 'ledger_entries.user_uuid'));
+
+        // Lazy and chunked (EA-9, P-02): the caller marks each lot warned as it goes, and the id cursor is not disturbed by that.
+        return LazyCollection::make(fn () => $this->inChunks($query))
+            ->map(function (LedgerEntry $lot): LedgerEntry {
+                $lot->setAttribute('remaining', (int) $lot->remaining);
+
+                return $lot;
+            })
+            ->filter(fn (LedgerEntry $lot) => $lot->remaining > 0)
+            ->values();
     }
 
     public function markWarned(LedgerEntry $lot): void
