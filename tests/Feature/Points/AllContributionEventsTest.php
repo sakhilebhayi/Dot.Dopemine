@@ -523,4 +523,33 @@ class AllContributionEventsTest extends TestCase
             ContributionEventProcessor::SUPPORTED,
         )));
     }
+
+    public function test_an_acceptance_sent_again_after_the_award_was_reversed_does_not_pay_again(): void
+    {
+        $this->publishAnswer();
+        $accept = fn () => $this->send($this->event('infodot.answer.accepted', 'infodot:answer:1', ['actor_uuid' => (string) Str::uuid()]));
+
+        $accept()->assertStatus(202)->assertJson(['status' => 'awarded']);
+        $before = $this->balance();
+
+        $this->send($this->event('infodot.contribution.reward_reversed', 'infodot:answer:1', ['facts' => ['reason' => 'Fraud']]))
+            ->assertStatus(202)->assertJson(['status' => 'reversed']);
+        $afterReversal = $this->balance();
+
+        $accept()->assertStatus(202)->assertJson(['status' => 'no_points']);
+
+        $this->assertSame($afterReversal, $this->balance(), 'a re-sent acceptance must not undo a reversal');
+        $this->assertLessThan($before, $afterReversal);
+    }
+
+    public function test_the_upper_case_spelling_of_a_uuid_is_the_same_account(): void
+    {
+        $upper = strtoupper($this->author);
+
+        $this->send($this->event('infodot.answer.published', 'infodot:answer:7', ['user_uuid' => $upper]))
+            ->assertStatus(202)->assertJson(['status' => 'awarded']);
+
+        $this->assertSame(0, LedgerEntry::where('user_uuid', $upper)->count());
+        $this->assertGreaterThan(0, LedgerEntry::where('user_uuid', strtolower($this->author))->count());
+    }
 }

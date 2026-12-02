@@ -499,6 +499,11 @@ class ContributionEventProcessor
             return ['outcome' => 'rejected', 'detail' => 'The author named does not match the answer.'];
         }
 
+        // A reversed or flagged contribution does not pay again on acceptance (EA-10): the same guard the other paths apply.
+        if (($blocked = $this->blockedState($contribution)) !== null) {
+            return $blocked;
+        }
+
         $actor = $event['actor_uuid'] ?? null;
         if ($actor === null || $actor === $contribution->user_uuid) {
             return ['outcome' => 'rejected', 'detail' => 'An answer cannot be accepted by its own author.'];

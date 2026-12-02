@@ -72,9 +72,14 @@ class LedgerEntry extends Model
      * Entries whose idempotency key starts with exactly this text. A LIKE pattern would treat `_` and `%` in a caller's
      * key as wildcards (and SQLite's LIKE ignores case), so one person's key could match another of their keys.
      */
+    /**
+     * The entries one request wrote: `<key>:<lot id>`. The part after the prefix must be a single segment with no further colon, so a
+     * request whose key merely starts with another request's key plus a colon (`abc:1` against `abc`) is never mistaken for it (EA-10).
+     */
     public function scopeKeyPrefix(Builder $query, string $prefix): void
     {
-        $query->whereRaw('substr(idempotency_key, 1, ?) = ?', [strlen($prefix), $prefix]);
+        $query->whereRaw('substr(idempotency_key, 1, ?) = ?', [strlen($prefix), $prefix])
+            ->whereRaw("substr(idempotency_key, ?) NOT LIKE '%:%'", [strlen($prefix) + 1]);
     }
 
     public function isLot(): bool

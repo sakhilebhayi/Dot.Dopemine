@@ -301,7 +301,10 @@ class PointsLedger
         $count = 0;
 
         // In chunks (EA-9, P-02): a ledger with years of lots is never read into memory in one query.
-        $due = $this->lotsQuery(null)->where('expires_at', '<=', now());
+        // Lots that already have their expiry row are left out in the query, so a night's run does not re-read every lot that ever
+        // lapsed (EA-10): the work is the new expiries, not the whole history.
+        $due = $this->lotsQuery(null)->where('expires_at', '<=', now())
+            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('ledger_entries as x')->whereColumn('x.lot_id', 'ledger_entries.id')->where('x.type', LedgerEntry::EXPIRE));
 
         foreach ($this->inChunks($due) as $lot) {
             $lot->setAttribute('remaining', (int) $lot->remaining);
