@@ -41,6 +41,14 @@ class ContributionEventController extends Controller
             'facts' => ['nullable', 'array'],
         ])->validate();
 
+        // One person is one account: a UUID is compared in lower case everywhere in the ledger, so the upper-case spelling of the
+        // same UUID must not open a second account with its own caps, or slip past a closed-account tombstone (EA-10).
+        foreach (['user_uuid', 'actor_uuid', 'tenant_uuid'] as $key) {
+            if (is_string($data[$key] ?? null)) {
+                $data[$key] = strtolower($data[$key]);
+            }
+        }
+
         if (RewardEvent::where('event_id', $data['event_id'])->exists()) {
             return response()->json(['status' => 'duplicate'], 200);
         }

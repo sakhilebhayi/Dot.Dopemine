@@ -133,13 +133,21 @@ jobs:
           # Maintenance mode only for the risky window (migrations).
           $PHP artisan down --retry=30 || true
 
+          # EA-10: with writes stopped, a consistent copy of the ledger database before any code or migration changes. If it fails nothing
+          # has changed yet, so the site is brought back up and the deploy stops.
+          if $PHP artisan list --raw 2>/dev/null | grep -q '^dopemine:backup-database'; then
+            $PHP artisan dopemine:backup-database --keep=14 || { echo "::error::the pre-deploy ledger backup failed; nothing was changed"; $PHP artisan up || true; exit 1; }
+          else
+            echo "::warning::the host release has no dopemine:backup-database yet; no consistent copy this time."
+          fi
+
           # The commit CI just passed, and only if it is on main (a run started from another branch is refused).
           git merge-base --is-ancestor "$DEPLOY_SHA" origin/main || { echo "::error::$DEPLOY_SHA is not on origin/main; refusing to deploy it"; $PHP artisan up || true; exit 1; }
           git reset --hard "$DEPLOY_SHA"
           composer install --no-interaction --optimize-autoloader --no-dev
 
           # Built frontend assets are COMMITTED in public/build -- no npm.
-          $PHP artisan migrate --force
+          $PHP artisan migrate --force || { echo "::error::migrate failed. The site is left in maintenance mode on purpose: the ledger copy taken above is in storage/backups, and 'php artisan up' brings the site back once the database has been checked."; exit 1; }
 
           $PHP artisan config:cache
           $PHP artisan route:cache

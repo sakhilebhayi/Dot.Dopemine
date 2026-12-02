@@ -44,7 +44,7 @@ class BackupSqliteDatabase extends Command
             return self::FAILURE;
         }
 
-        $target = $directory.'/dopemine-'.now()->format('Y-m-d').'.sqlite';
+        $target = $directory.'/dopemine-'.now()->format('Y-m-d-His').'.sqlite';
 
         DB::connection('sqlite')->getPdo();
 
