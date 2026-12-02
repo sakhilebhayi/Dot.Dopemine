@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use RuntimeException;
 
 /**
@@ -26,6 +27,23 @@ use RuntimeException;
  *     regardless of entry point (factory, seeder, tinker, mass assignment) —
  *     it is not merely a rule enforced by the CertifyMechanic action class,
  *     though that action is still the intended path (see its docblock).
+ *
+ * @property int $id
+ * @property string $key
+ * @property string $name
+ * @property string $description
+ * @property MechanicCategory $category
+ * @property MechanicStatus $status
+ * @property bool $acid_test_passed
+ * @property string|null $acid_test_notes
+ * @property int|null $certified_by
+ * @property Carbon|null $certified_at
+ * @property string|null $decertification_reason
+ * @property Carbon|null $decertified_at
+ * @property numeric-string|null $coupling_rate
+ * @property Carbon|null $coupling_rate_computed_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class Mechanic extends Model
 {
@@ -70,21 +88,25 @@ class Mechanic extends Model
         });
     }
 
+    /** @return BelongsTo<User, $this> */
     public function certifier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'certified_by');
     }
 
+    /** @return HasMany<MechanicDeployment, $this> */
     public function deployments(): HasMany
     {
         return $this->hasMany(MechanicDeployment::class);
     }
 
+    /** @return HasMany<MechanicDeployment, $this> */
     public function activeDeployments(): HasMany
     {
         return $this->deployments()->where('status', 'active');
     }
 
+    /** @return HasMany<WellbeingObservation, $this> */
     public function wellbeingObservations(): HasMany
     {
         return $this->hasMany(WellbeingObservation::class);

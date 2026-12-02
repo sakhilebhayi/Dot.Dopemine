@@ -38,11 +38,13 @@ class MechanicOutcome extends Model
         ];
     }
 
+    /** @return BelongsTo<MechanicDeployment, $this> */
     public function deployment(): BelongsTo
     {
         return $this->belongsTo(MechanicDeployment::class, 'deployment_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function recordedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');

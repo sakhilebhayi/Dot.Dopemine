@@ -19,14 +19,28 @@ class NotificationBellTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_dashboard_renders_notification_bell_for_authenticated_user(): void
+    /**
+     * EA-7 (UX-03): nothing in Dopemine sends an in-app notification yet, so the shell no longer shows a bell that can
+     * only ever say "No notifications yet". The component stays (and is tested below) for when something does.
+     */
+    public function test_the_shell_does_not_show_a_bell_that_has_nothing_to_show(): void
     {
         $user = User::factory()->withPersonalTeam()->create();
 
         $this->actingAs($user)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSeeLivewire('notification-bell');
+            ->assertDontSeeLivewire('notification-bell');
+    }
+
+    public function test_a_refresh_event_re_reads_the_list_and_never_marks_anything_read(): void
+    {
+        $user = User::factory()->withPersonalTeam()->create();
+        $user->notify(new DopemineTestNotification('Mechanic certified'));
+
+        Livewire::actingAs($user)->test(NotificationBell::class)->dispatch('notifications-refresh');
+
+        $this->assertSame(1, $user->fresh()->unreadNotifications()->count());
     }
 
     public function test_unread_count_reflects_database_notifications(): void

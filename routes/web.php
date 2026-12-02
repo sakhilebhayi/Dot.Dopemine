@@ -9,13 +9,11 @@ use App\Http\Controllers\Admin\Points\RewardRulesController;
 use App\Http\Controllers\Admin\Points\RewardsController;
 use App\Http\Controllers\Auth\EcosystemAuthController;
 use App\Http\Controllers\CspReportController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuardianHealthController;
 use App\Http\Controllers\SchedulerProbeController;
 use App\Http\Middleware\AuthenticateGuardian;
 use App\Http\Middleware\EnsurePointsAdmin;
-use App\Models\Mechanic;
-use App\Models\MechanicDeployment;
-use App\Models\ProhibitedMetricPattern;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Jetstream\Jetstream;
@@ -63,17 +61,7 @@ Route::middleware([
     config('jetstream.auth_session'),
     'verified',
 ])->group(function () {
-    Route::get('/dashboard', function () {
-        return view('dashboard', [
-            'certifiedCount' => Mechanic::where('status', 'certified')->count(),
-            'proposedCount' => Mechanic::where('status', 'proposed')->count(),
-            'decertifiedCount' => Mechanic::where('status', 'decertified')->count(),
-            // MechanicDeployment::HasTeamScope already restricts this query
-            // to the current team; no explicit where('team_id', ...) needed.
-            'activeDeployments' => MechanicDeployment::where('status', 'active')->count(),
-            'prohibitedPatterns' => ProhibitedMetricPattern::orderBy('pattern')->get(),
-        ]);
-    })->name('dashboard');
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('/mechanics', fn () => view('dopemine.catalog'))->name('mechanics.index');
     Route::get('/mechanics/deployments', fn () => view('dopemine.deployments'))->name('mechanics.deployments');

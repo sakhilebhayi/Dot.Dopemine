@@ -1,152 +1,156 @@
 <div>
+    <div aria-live="polite">
+        @if ($statusMessage)
+            <p class="cr-status" role="status">{{ $statusMessage }}</p>
+        @endif
+        @error('mechanic') <p class="cr-error" role="alert" style="margin:0 0 12px;">{{ $message }}</p> @enderror
+    </div>
+
     @if ($this->canGovern() && $this->retirementCandidates->isNotEmpty())
-        <div class="dot-card" style="padding:1.25rem 1.5rem;margin-bottom:1rem;border-color:rgba(239,68,68,0.3);">
-            <h3 style="font-family:'Syne',sans-serif;font-size:0.85rem;font-weight:700;color:#f4f4f5;margin:0 0 0.75rem;">Retirement Candidates</h3>
+        <section class="dot-card cr-panel" style="margin-bottom:16px; border-color:rgba(248,113,113,.45);" aria-labelledby="retire-h">
+            <h2 id="retire-h" style="font-family:var(--font-display); font-size:16px; margin:0 0 4px;">Retirement candidates</h2>
+            <p class="cr-muted" style="margin:0 0 8px;">The decoupling scan found these mechanics moving engagement without moving outcomes.</p>
             @foreach ($this->retirementCandidates as $candidate)
-                <div style="padding:0.75rem 0;border-top:1px solid rgba(255,255,255,0.06);">
-                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+                <div style="padding:12px 0; border-top:1px solid var(--rule);" wire:key="candidate-{{ $candidate->id }}">
+                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
                         <div>
-                            <span style="color:#f4f4f5;font-weight:600;font-size:0.85rem;">{{ $candidate->mechanic->name }}</span>
-                            <span style="color:#71717a;font-size:0.75rem;margin-left:0.5rem;">
-                                coupling rate {{ number_format($candidate->coupling_rate * 100, 1) }}% across {{ $candidate->sample_size }} record(s)
-                            </span>
+                            <strong>{{ $candidate->mechanic->name }}</strong>
+                            <span class="cr-muted">coupling rate <span class="cr-figure">{{ number_format($candidate->coupling_rate * 100, 1) }}%</span> across {{ trans_choice('{1} 1 record|[2,*] :count records', $candidate->sample_size) }}</span>
                         </div>
-                        <div style="display:flex;gap:0.5rem;">
-                            <button wire:click="confirmRetirementCandidate({{ $candidate->id }})" wire:confirm="Confirm retirement? This will decertify the mechanic." class="dot-btn" style="font-size:11px;padding:5px 10px;background:#ef4444;color:#fff;">
-                                Confirm retirement
-                            </button>
-                            <button wire:click="startDismissingCandidate({{ $candidate->id }})" class="dot-btn dot-btn-ghost" style="font-size:11px;padding:5px 10px;">
-                                Dismiss
-                            </button>
+                        <div style="display:flex; gap:8px;">
+                            <button type="button" wire:click="confirmRetirementCandidate({{ $candidate->id }})" wire:confirm="Confirm retirement? This decertifies {{ $candidate->mechanic->name }}." class="dot-btn dot-btn-danger-solid">Confirm retirement</button>
+                            <button type="button" wire:click="startDismissingCandidate({{ $candidate->id }})" class="dot-btn dot-btn-ghost">Dismiss</button>
                         </div>
                     </div>
                     @php($latestWellbeing = $candidate->mechanic->wellbeingObservations()->latest('window_end')->first())
                     @if ($latestWellbeing)
-                        <p style="font-size:0.72rem;color:#52525b;margin:0.4rem 0 0;">
-                            Most recent wellbeing observation: {{ $latestWellbeing->cohort }}, movement {{ $latestWellbeing->wellbeing_movement }} (n={{ $latestWellbeing->cohort_size }})
-                        </p>
+                        <p class="cr-muted" style="margin:6px 0 0;">Latest wellbeing observation: {{ $latestWellbeing->cohort }}, movement <span class="cr-figure">{{ $latestWellbeing->wellbeing_movement }}</span> (n=<span class="cr-figure">{{ $latestWellbeing->cohort_size }}</span>)</p>
                     @endif
                     @if ($dismissingCandidateId === $candidate->id)
-                        <div style="margin-top:0.6rem;">
-                            <textarea aria-label="Dismissal notes" wire:model="dismissalNotes" class="dot-input" rows="2" placeholder="Dismissal notes (required)"></textarea>
-                            @error('dismissalNotes') <div style="color:#ef4444;font-size:11px;margin-top:4px;">{{ $message }}</div> @enderror
-                            <div style="display:flex;gap:0.5rem;margin-top:0.5rem;">
-                                <button wire:click="confirmDismissCandidate" class="dot-btn dot-btn-ghost" style="font-size:11px;padding:5px 10px;">Confirm dismiss</button>
-                                <button wire:click="$set('dismissingCandidateId', null)" class="dot-btn dot-btn-ghost" style="font-size:11px;padding:5px 10px;">Cancel</button>
+                        <div style="margin-top:10px;">
+                            <label for="dismissal-notes" class="cr-label">Why it should stay (required)</label>
+                            <textarea id="dismissal-notes" wire:model="dismissalNotes" class="dot-input" rows="2" @error('dismissalNotes') aria-invalid="true" aria-describedby="dismissal-notes-error" @enderror></textarea>
+                            @error('dismissalNotes') <div id="dismissal-notes-error" class="cr-error" role="alert">{{ $message }}</div> @enderror
+                            <div style="display:flex; gap:8px; margin-top:8px;">
+                                <button type="button" wire:click="confirmDismissCandidate" class="dot-btn dot-btn-ghost">Dismiss candidate</button>
+                                <button type="button" wire:click="$set('dismissingCandidateId', null)" class="dot-btn dot-btn-ghost">Cancel</button>
                             </div>
                         </div>
                     @endif
                 </div>
             @endforeach
-        </div>
+        </section>
     @endif
 
-    <div class="dot-card" style="padding:1.25rem 1.5rem;margin-bottom:1rem;">
-        <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
-            <select aria-label="Statusfilter" wire:model.live="statusFilter" class="dot-input" style="width:auto;">
+    <div class="dot-card cr-panel" style="margin-bottom:16px; display:flex; gap:16px; flex-wrap:wrap; align-items:flex-end;">
+        <div>
+            <label for="filter-status" class="cr-label">Status</label>
+            <select id="filter-status" wire:model.live="statusFilter" class="dot-input" style="width:auto; min-width:12rem;">
                 <option value="">All statuses</option>
                 @foreach ($this->statuses as $status)
                     <option value="{{ $status->value }}">{{ $status->label() }}</option>
                 @endforeach
             </select>
-            <select aria-label="Categoryfilter" wire:model.live="categoryFilter" class="dot-input" style="width:auto;">
+        </div>
+        <div>
+            <label for="filter-category" class="cr-label">Category</label>
+            <select id="filter-category" wire:model.live="categoryFilter" class="dot-input" style="width:auto; min-width:12rem;">
                 <option value="">All categories</option>
                 @foreach ($this->categories as $category)
                     <option value="{{ $category->value }}">{{ $category->label() }}</option>
                 @endforeach
             </select>
-            <span style="font-size:0.75rem;color:#52525b;margin-left:auto;">{{ $this->mechanics->count() }} mechanic(s)</span>
         </div>
+        <p class="cr-muted" style="margin:0 0 8px auto;" aria-live="polite">{{ trans_choice('{0} No mechanics|{1} 1 mechanic|[2,*] :count mechanics', $this->mechanics->count()) }}</p>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1rem;">
+    <div class="cr-grid" style="grid-template-columns:repeat(auto-fill, minmax(300px, 1fr));" wire:loading.class="cr-loading" wire:target="statusFilter,categoryFilter">
         @forelse ($this->mechanics as $mechanic)
-            <div class="dot-card" style="padding:1.25rem 1.4rem;">
-                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.5rem;margin-bottom:0.5rem;">
-                    <div>
-                        <div style="font-family:'Syne',sans-serif;font-size:0.95rem;font-weight:700;color:#f4f4f5;">{{ $mechanic->name }}</div>
-                        <code style="font-size:10px;color:#52525b;">{{ $mechanic->key }}</code>
+            <article class="cr-panel" wire:key="mechanic-{{ $mechanic->id }}" aria-labelledby="mechanic-{{ $mechanic->id }}-h">
+                <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                    <div style="min-width:0;">
+                        <h2 id="mechanic-{{ $mechanic->id }}-h" style="margin:0;">{{ $mechanic->name }}</h2>
+                        <code class="cr-muted" style="font-family:var(--font-mono); font-size:12px; overflow-wrap:anywhere;">{{ $mechanic->key }}</code>
                     </div>
                     <span class="dot-badge dot-badge-accent">{{ $mechanic->category->label() }}</span>
                 </div>
 
-                <p style="font-size:0.78rem;color:#a1a1aa;line-height:1.55;margin:0 0 0.75rem;">{{ $mechanic->description }}</p>
+                <p style="color:var(--text-2); margin:0 0 8px;">{{ $mechanic->description }}</p>
+                <p class="cr-muted" style="margin:0 0 12px;">{{ $mechanic->category->intent() }}</p>
 
-                <p style="font-size:0.72rem;color:#3f3f46;line-height:1.5;margin:0 0 0.75rem;font-style:italic;">{{ $mechanic->category->intent() }}</p>
-
-                <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-                    <span class="dot-badge" style="background:{{ $mechanic->status->value === 'certified' ? 'rgba(34,197,94,0.12)' : ($mechanic->status->value === 'decertified' ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)') }};color:{{ $mechanic->status->value === 'certified' ? '#22c55e' : ($mechanic->status->value === 'decertified' ? '#ef4444' : '#f59e0b') }};">
-                        {{ $mechanic->status->label() }}
-                    </span>
-                    <span style="font-size:11px;color:#52525b;">acid test: {{ $mechanic->acid_test_passed ? 'passed' : 'not recorded' }}</span>
-                    <span style="font-size:11px;color:#52525b;">{{ $mechanic->active_deployments_count }} team(s) using this</span>
+                <div style="display:flex; align-items:center; gap:8px 12px; flex-wrap:wrap; font-size:13px;">
+                    <span class="dot-badge {{ $mechanic->status->value === 'certified' ? 'dot-badge-ok' : ($mechanic->status->value === 'decertified' ? 'dot-badge-danger' : 'dot-badge-accent') }}">{{ $mechanic->status->label() }}</span>
+                    <span class="cr-muted">Acid test: {{ $mechanic->acid_test_passed ? 'passed' : 'not recorded' }}</span>
+                    <span class="cr-muted">{{ trans_choice('{0} No teams use it|{1} 1 team uses it|[2,*] :count teams use it', $mechanic->active_deployments_count) }}</span>
                     @if ($mechanic->coupling_rate_computed_at)
-                        <span style="font-size:11px;color:{{ $mechanic->coupling_rate >= 0.5 ? '#22c55e' : '#ef4444' }};">
-                            coupling: {{ number_format($mechanic->coupling_rate * 100, 0) }}%
-                        </span>
+                        <span style="color:{{ $mechanic->coupling_rate >= 0.5 ? 'var(--ok)' : 'var(--danger)' }};">Coupling <span class="cr-figure">{{ number_format($mechanic->coupling_rate * 100, 0) }}%</span></span>
                     @endif
                 </div>
 
-                <div style="display:flex;gap:0.5rem;margin-top:0.9rem;flex-wrap:wrap;">
+                <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
                     @if ($mechanic->status->value === 'certified')
-                        <button wire:click="deployToCurrentTeam({{ $mechanic->id }})" class="dot-btn dot-btn-primary" style="font-size:11.5px;padding:6px 11px;">
-                            Deploy to my team
+                        <button type="button" wire:click="deployToCurrentTeam({{ $mechanic->id }})" wire:loading.attr="disabled" wire:target="deployToCurrentTeam({{ $mechanic->id }})" class="dot-btn dot-btn-primary">
+                            <span wire:loading.remove wire:target="deployToCurrentTeam({{ $mechanic->id }})">Deploy to my team</span>
+                            <span wire:loading wire:target="deployToCurrentTeam({{ $mechanic->id }})">Deploying…</span>
                         </button>
                     @endif
 
                     @if ($this->canGovern())
                         @if ($mechanic->status->value === 'proposed')
-                            <button wire:click="certify({{ $mechanic->id }})" @disabled(!$mechanic->acid_test_passed) class="dot-btn dot-btn-ghost" style="font-size:11.5px;padding:6px 11px;">
-                                Certify
-                            </button>
+                            <button type="button" wire:click="certify({{ $mechanic->id }})" @disabled(! $mechanic->acid_test_passed) @if (! $mechanic->acid_test_passed) aria-describedby="certify-hint-{{ $mechanic->id }}" @endif class="dot-btn dot-btn-ghost">Certify</button>
+                            @if (! $mechanic->acid_test_passed)
+                                <span id="certify-hint-{{ $mechanic->id }}" class="cr-muted" style="font-size:13px; align-self:center;">Record a passed acid test first.</span>
+                            @endif
                         @endif
                         @if ($mechanic->status->value === 'certified')
-                            <button wire:click="startDecertify({{ $mechanic->id }})" class="dot-btn dot-btn-ghost" style="font-size:11.5px;padding:6px 11px;color:#ef4444;">
-                                Decertify
-                            </button>
+                            <button type="button" wire:click="startDecertify({{ $mechanic->id }})" class="dot-btn dot-btn-danger">Decertify</button>
                         @endif
-                        <button wire:click="startRecordingWellbeing({{ $mechanic->id }})" class="dot-btn dot-btn-ghost" style="font-size:11.5px;padding:6px 11px;">
-                            Record wellbeing observation
-                        </button>
+                        <button type="button" wire:click="startRecordingWellbeing({{ $mechanic->id }})" class="dot-btn dot-btn-ghost">Record wellbeing</button>
                     @endif
                 </div>
 
                 @if ($decertifyingId === $mechanic->id)
-                    <div style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid rgba(255,255,255,0.06);">
-                        <textarea aria-label="Decertification reason" wire:model="decertifyingReason" class="dot-input" rows="2" placeholder="Decertification reason (required — becomes an incident record, wiki.md §10)"></textarea>
-                        @error('decertifyingReason') <div style="color:#ef4444;font-size:11px;margin-top:4px;">{{ $message }}</div> @enderror
-                        <div style="display:flex;gap:0.5rem;margin-top:0.5rem;">
-                            <button wire:click="confirmDecertify" class="dot-btn" style="font-size:11px;padding:5px 10px;background:#ef4444;color:#fff;">Confirm decertify</button>
-                            <button wire:click="$set('decertifyingId', null)" class="dot-btn dot-btn-ghost" style="font-size:11px;padding:5px 10px;">Cancel</button>
+                    <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--rule);">
+                        <label for="decertify-reason" class="cr-label">Why it is decertified (required; kept as an incident record)</label>
+                        <textarea id="decertify-reason" wire:model="decertifyingReason" class="dot-input" rows="2" @error('decertifyingReason') aria-invalid="true" aria-describedby="decertify-reason-error" @enderror></textarea>
+                        @error('decertifyingReason') <div id="decertify-reason-error" class="cr-error" role="alert">{{ $message }}</div> @enderror
+                        <div style="display:flex; gap:8px; margin-top:8px;">
+                            <button type="button" wire:click="confirmDecertify" class="dot-btn dot-btn-danger-solid">Decertify {{ $mechanic->name }}</button>
+                            <button type="button" wire:click="$set('decertifyingId', null)" class="dot-btn dot-btn-ghost">Cancel</button>
                         </div>
                     </div>
                 @endif
 
                 @if ($recordingWellbeingId === $mechanic->id)
-                    <div style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid rgba(255,255,255,0.06);">
-                        <input aria-label="Cohort" type="text" wire:model="wellbeingCohort" placeholder="Cohort (e.g. Dot.Projects — pilot team)" class="dot-input" style="margin-bottom:0.4rem;">
-                        @error('wellbeingCohort') <div style="color:#ef4444;font-size:11px;">{{ $message }}</div> @enderror
-                        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.4rem;">
-                            <input aria-label="Wellbeingwindowstart" type="date" wire:model="wellbeingWindowStart" class="dot-input">
-                            <input aria-label="Wellbeingwindowend" type="date" wire:model="wellbeingWindowEnd" class="dot-input">
-                            <input aria-label="Cohort size" type="number" wire:model="wellbeingCohortSize" placeholder="Cohort size (n >= 50)" class="dot-input" style="width:150px;">
-                            <input aria-label="Wellbeing movement" type="text" wire:model="wellbeingMovement" placeholder="Wellbeing movement" class="dot-input" style="width:150px;">
+                    <form wire:submit="saveWellbeingObservation" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--rule);" aria-label="Record a wellbeing observation for {{ $mechanic->name }}">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px;">
+                            @foreach ([
+                                ['wellbeingCohort', 'Cohort', 'text', 'e.g. Dot.Projects pilot team'],
+                                ['wellbeingWindowStart', 'Window start', 'date', null],
+                                ['wellbeingWindowEnd', 'Window end', 'date', null],
+                                ['wellbeingCohortSize', 'Cohort size (50 or more)', 'number', null],
+                                ['wellbeingMovement', 'Wellbeing movement', 'text', 'e.g. 0.05'],
+                            ] as [$field, $label, $type, $placeholder])
+                                <div>
+                                    <label for="wb-{{ $field }}" class="cr-label">{{ $label }}</label>
+                                    <input id="wb-{{ $field }}" type="{{ $type }}" wire:model="{{ $field }}" @if ($placeholder) placeholder="{{ $placeholder }}" @endif class="dot-input"
+                                        @error($field) aria-invalid="true" aria-describedby="wb-{{ $field }}-error" @enderror>
+                                    @error($field) <div id="wb-{{ $field }}-error" class="cr-error" role="alert">{{ $message }}</div> @enderror
+                                </div>
+                            @endforeach
                         </div>
-                        @error('wellbeingWindowStart') <div style="color:#ef4444;font-size:11px;">{{ $message }}</div> @enderror
-                        @error('wellbeingWindowEnd') <div style="color:#ef4444;font-size:11px;">{{ $message }}</div> @enderror
-                        @error('wellbeingCohortSize') <div style="color:#ef4444;font-size:11px;">{{ $message }}</div> @enderror
-                        @error('wellbeingMovement') <div style="color:#ef4444;font-size:11px;">{{ $message }}</div> @enderror
-                        <textarea aria-label="Notes" wire:model="wellbeingNotes" class="dot-input" rows="2" placeholder="Notes (optional)"></textarea>
-                        <div style="display:flex;gap:0.5rem;margin-top:0.5rem;">
-                            <button wire:click="saveWellbeingObservation" class="dot-btn dot-btn-primary" style="font-size:11px;padding:5px 10px;">Save observation</button>
-                            <button wire:click="cancelRecordingWellbeing" class="dot-btn dot-btn-ghost" style="font-size:11px;padding:5px 10px;">Cancel</button>
+                        <label for="wb-notes" class="cr-label" style="margin-top:10px;">Notes (optional)</label>
+                        <textarea id="wb-notes" wire:model="wellbeingNotes" class="dot-input" rows="2"></textarea>
+                        <div style="display:flex; gap:8px; margin-top:10px;">
+                            <button type="submit" class="dot-btn dot-btn-primary" wire:loading.attr="disabled" wire:target="saveWellbeingObservation">Save observation</button>
+                            <button type="button" wire:click="cancelRecordingWellbeing" class="dot-btn dot-btn-ghost">Cancel</button>
                         </div>
-                    </div>
+                    </form>
                 @endif
-            </div>
+            </article>
         @empty
-            <div class="dot-card" style="padding:2rem;text-align:center;grid-column:1/-1;">
-                <p style="font-size:0.8rem;color:#52525b;margin:0;">No mechanics match this filter.</p>
+            <div class="cr-panel" style="grid-column:1/-1; text-align:center;">
+                <p class="cr-muted" style="margin:0;">No mechanics match these filters. Choose "All statuses" and "All categories" to see the whole catalogue.</p>
             </div>
         @endforelse
     </div>

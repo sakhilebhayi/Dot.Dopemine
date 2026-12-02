@@ -76,7 +76,7 @@ class AdminAccessTest extends TestCase
         $owner = User::factory()->withPersonalTeam()->create();
 
         $this->actingAs($owner)->get(route('admin.points.rules'))->assertForbidden();
-        $this->actingAs($owner)->get(route('dashboard'))->assertOk()->assertDontSee('Dot Points admin');
+        $this->actingAs($owner)->get(route('dashboard'))->assertOk()->assertDontSee('Redemption queue')->assertDontSee('Contributions to approve');
     }
 
     public function test_administrators_reach_every_page_and_see_the_navigation(): void
@@ -88,7 +88,7 @@ class AdminAccessTest extends TestCase
         }
 
         $this->get(route('admin.points.index'))->assertRedirect(route('admin.points.redemptions'));
-        $this->get(route('dashboard'))->assertOk()->assertSee('Dot Points admin');
+        $this->get(route('dashboard'))->assertOk()->assertSee('Redemption queue')->assertSee('Dot Points');
     }
 
     public function test_the_admin_flag_cannot_be_mass_assigned(): void

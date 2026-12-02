@@ -1,81 +1,76 @@
-<div class="dot-card" style="padding:1.25rem 1.5rem;">
-    <table style="width:100%;border-collapse:collapse;font-size:0.8rem;">
-        <thead>
-            <tr style="text-align:left;color:#52525b;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;">
-                <th style="padding-bottom:0.6rem;">Mechanic</th>
-                <th style="padding-bottom:0.6rem;">Category</th>
-                <th style="padding-bottom:0.6rem;">Status</th>
-                <th style="padding-bottom:0.6rem;">Started</th>
-                <th style="padding-bottom:0.6rem;">Retired</th>
-                <th style="padding-bottom:0.6rem;"></th>
-            </tr>
-        </thead>
-        <tbody>
-            @forelse ($this->deployments as $deployment)
-                <tr style="border-top:1px solid rgba(255,255,255,0.06);">
-                    <td style="padding:0.65rem 0;color:#f4f4f5;font-weight:600;">{{ $deployment->mechanic->name }}</td>
-                    <td style="padding:0.65rem 0;">
-                        <span class="dot-badge dot-badge-accent">{{ $deployment->mechanic->category->label() }}</span>
-                    </td>
-                    <td style="padding:0.65rem 0;color:{{ $deployment->status->value === 'active' ? '#22c55e' : '#71717a' }};">
-                        {{ $deployment->status->label() }}
-                    </td>
-                    <td style="padding:0.65rem 0;color:#a1a1aa;">{{ $deployment->started_at->format('M j, Y') }}</td>
-                    <td style="padding:0.65rem 0;color:#a1a1aa;">{{ $deployment->retired_at?->format('M j, Y') ?? '—' }}</td>
-                    <td style="padding:0.65rem 0;text-align:right;">
-                        @if ($deployment->status->value === 'active')
-                            <button wire:click="startRecordingOutcome({{ $deployment->id }})" class="dot-btn dot-btn-ghost" style="font-size:11px;padding:5px 10px;">
-                                Record outcome
-                            </button>
-                            <button wire:click="retire({{ $deployment->id }})" class="dot-btn dot-btn-ghost" style="font-size:11px;padding:5px 10px;">
-                                Retire
-                            </button>
-                        @endif
-                    </td>
+<div class="dot-card">
+    @if ($this->deployments->isEmpty())
+        <p class="cr-panel" style="margin:0;">This team has not deployed a mechanic yet. Choose one in the <a href="{{ route('mechanics.index') }}">mechanic catalogue</a>.</p>
+    @else
+    <div class="cr-scroll" role="region" aria-labelledby="deployments-caption" tabindex="0">
+        <table class="cr-table" style="min-width:44rem;" wire:loading.class="cr-loading">
+            <caption id="deployments-caption" class="sr-only">Mechanics deployed to this team</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Mechanic</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Started</th>
+                    <th scope="col">Retired</th>
+                    <th scope="col"><span class="sr-only">Actions</span></th>
                 </tr>
-                @if ($recordingOutcomeId === $deployment->id)
-                    <tr>
-                        <td colspan="6" style="padding:0 0 0.75rem;">
-                            <div class="dot-card" style="padding:1rem;">
-                                <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
-                                    <div>
-                                        <label for="livewire-mechanic-deployments-outcomeperiodstart" style="font-size:10px;color:#71717a;text-transform:uppercase;letter-spacing:0.06em;">Period start</label>
-                                        <input id="livewire-mechanic-deployments-outcomeperiodstart" type="date" wire:model="outcomePeriodStart" class="dot-input" style="display:block;">
-                                        @error('outcomePeriodStart') <div style="color:#ef4444;font-size:11px;">{{ $message }}</div> @enderror
-                                    </div>
-                                    <div>
-                                        <label for="livewire-mechanic-deployments-outcomeperiodend" style="font-size:10px;color:#71717a;text-transform:uppercase;letter-spacing:0.06em;">Period end</label>
-                                        <input id="livewire-mechanic-deployments-outcomeperiodend" type="date" wire:model="outcomePeriodEnd" class="dot-input" style="display:block;">
-                                        @error('outcomePeriodEnd') <div style="color:#ef4444;font-size:11px;">{{ $message }}</div> @enderror
-                                    </div>
-                                    <div>
-                                        <label for="livewire-mechanic-deployments-outcomeengagementmovement" style="font-size:10px;color:#71717a;text-transform:uppercase;letter-spacing:0.06em;">Engagement movement</label>
-                                        <input id="livewire-mechanic-deployments-outcomeengagementmovement" type="text" wire:model="outcomeEngagementMovement" placeholder="e.g. 0.15" class="dot-input" style="display:block;width:110px;">
-                                        @error('outcomeEngagementMovement') <div style="color:#ef4444;font-size:11px;">{{ $message }}</div> @enderror
-                                    </div>
-                                    <div>
-                                        <label for="livewire-mechanic-deployments-outcomenotes" style="font-size:10px;color:#71717a;text-transform:uppercase;letter-spacing:0.06em;">Outcome movement</label>
-                                        <input aria-label="-0.02" type="text" wire:model="outcomeOutcomeMovement" placeholder="e.g. -0.02" class="dot-input" style="display:block;width:110px;">
-                                        @error('outcomeOutcomeMovement') <div style="color:#ef4444;font-size:11px;">{{ $message }}</div> @enderror
-                                    </div>
-                                </div>
-                                <textarea id="livewire-mechanic-deployments-outcomenotes" wire:model="outcomeNotes" class="dot-input" rows="2" placeholder="Notes (optional)" style="margin-top:0.6rem;"></textarea>
-                                <div style="display:flex;gap:0.5rem;margin-top:0.6rem;">
-                                    <button wire:click="saveOutcome" class="dot-btn dot-btn-primary" style="font-size:11px;padding:5px 10px;">Save outcome</button>
-                                    <button wire:click="cancelRecordingOutcome" class="dot-btn dot-btn-ghost" style="font-size:11px;padding:5px 10px;">Cancel</button>
-                                </div>
-                            </div>
+            </thead>
+            <tbody>
+                @foreach ($this->deployments as $deployment)
+                    <tr wire:key="deployment-{{ $deployment->id }}">
+                        <td class="cr-strong">{{ $deployment->mechanic->name }}</td>
+                        <td><span class="dot-badge dot-badge-accent">{{ $deployment->mechanic->category->label() }}</span></td>
+                        <td>
+                            <span class="dot-badge {{ $deployment->status->value === 'active' ? 'dot-badge-ok' : '' }}">{{ $deployment->status->label() }}</span>
+                        </td>
+                        <td><time datetime="{{ $deployment->started_at->toDateString() }}">{{ $deployment->started_at->format('j M Y') }}</time></td>
+                        <td>@if ($deployment->retired_at)<time datetime="{{ $deployment->retired_at->toDateString() }}">{{ $deployment->retired_at->format('j M Y') }}</time>@else<span aria-label="Not retired">&mdash;</span>@endif</td>
+                        <td style="text-align:right; white-space:nowrap;">
+                            @if ($deployment->status->value === 'active')
+                                <button type="button" wire:click="startRecordingOutcome({{ $deployment->id }})" class="dot-btn dot-btn-ghost">
+                                    Record outcome<span class="sr-only"> for {{ $deployment->mechanic->name }}</span>
+                                </button>
+                                <button type="button" wire:click="retire({{ $deployment->id }})" wire:confirm="Retire {{ $deployment->mechanic->name }} for this team? Recorded outcomes are kept." wire:loading.attr="disabled" class="dot-btn dot-btn-danger">
+                                    Retire<span class="sr-only"> {{ $deployment->mechanic->name }}</span>
+                                </button>
+                            @endif
                         </td>
                     </tr>
-                @endif
-            @empty
-                <tr>
-                    <td colspan="6" style="padding:2rem 0;text-align:center;color:#52525b;">
-                        This team hasn't deployed any mechanics yet. Browse the
-                        <a href="{{ route('mechanics.index') }}" style="color:#818cf8;">catalog</a> to get started.
-                    </td>
-                </tr>
-            @endforelse
-        </tbody>
-    </table>
+                    @if ($recordingOutcomeId === $deployment->id)
+                        <tr>
+                            <td colspan="6" style="background:var(--panel-sunken);">
+                                <form wire:submit="saveOutcome" aria-label="Record an outcome for {{ $deployment->mechanic->name }}">
+                                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px;">
+                                        @foreach ([
+                                            ['outcomePeriodStart', 'Period start', 'date', null],
+                                            ['outcomePeriodEnd', 'Period end', 'date', null],
+                                            ['outcomeEngagementMovement', 'Engagement movement', 'text', 'e.g. 0.15'],
+                                            ['outcomeOutcomeMovement', 'Outcome movement', 'text', 'e.g. -0.02'],
+                                        ] as [$field, $label, $type, $placeholder])
+                                            <div>
+                                                <label for="outcome-{{ $field }}" class="cr-label">{{ $label }}</label>
+                                                <input id="outcome-{{ $field }}" type="{{ $type }}" wire:model="{{ $field }}" @if ($placeholder) placeholder="{{ $placeholder }}" inputmode="decimal" @endif class="dot-input"
+                                                    @error($field) aria-invalid="true" aria-describedby="outcome-{{ $field }}-error" @enderror>
+                                                @error($field) <div id="outcome-{{ $field }}-error" class="cr-error" role="alert">{{ $message }}</div> @enderror
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                    <label for="outcome-notes" class="cr-label" style="margin-top:12px;">Notes (optional)</label>
+                                    <textarea id="outcome-notes" wire:model="outcomeNotes" class="dot-input" rows="2"></textarea>
+                                    <div style="display:flex; gap:8px; margin-top:12px;">
+                                        <button type="submit" class="dot-btn dot-btn-primary" wire:loading.attr="disabled" wire:target="saveOutcome">
+                                            <span wire:loading.remove wire:target="saveOutcome">Save outcome</span>
+                                            <span wire:loading wire:target="saveOutcome">Saving…</span>
+                                        </button>
+                                        <button type="button" wire:click="cancelRecordingOutcome" class="dot-btn dot-btn-ghost">Cancel</button>
+                                    </div>
+                                </form>
+                            </td>
+                        </tr>
+                    @endif
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    @endif
 </div>

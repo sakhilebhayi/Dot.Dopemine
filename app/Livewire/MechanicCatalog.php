@@ -24,6 +24,9 @@ use Livewire\Component;
  */
 class MechanicCatalog extends Component
 {
+    /** What the last action did, read out to the person (role=status). */
+    public ?string $statusMessage = null;
+
     public ?string $categoryFilter = null;
 
     public ?string $statusFilter = 'certified';
@@ -120,6 +123,7 @@ class MechanicCatalog extends Component
 
         unset($this->mechanics);
 
+        $this->statusMessage = "{$mechanic->name} is now deployed to {$team->name}. Record its outcomes under Our deployments.";
         $this->dispatch('mechanic-deployed');
     }
 

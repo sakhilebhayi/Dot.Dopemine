@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -10,6 +11,25 @@ use LogicException;
  * One version of a reward rule. A version is immutable: the only change a stored row ever accepts is the one-time
  * `effective_to` stamp it gets when its successor takes over, and a row can never be deleted. Everything else is a
  * new version (see revise()), so the ledger entry that points at "rule X, version N" can always be explained.
+ *
+ * @property int $id
+ * @property string $key
+ * @property int $version
+ * @property string $platform
+ * @property string $event_type
+ * @property int $points
+ * @property int|null $min_points
+ * @property int|null $max_points
+ * @property bool $requires_approval
+ * @property int|null $daily_cap_points
+ * @property int $max_awards_per_contribution
+ * @property bool $active
+ * @property Carbon $effective_from
+ * @property Carbon|null $effective_to
+ * @property string|null $changed_by
+ * @property string|null $note
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class RewardRule extends Model
 {

@@ -126,6 +126,6 @@ class RetirementCandidateReviewTest extends TestCase
         Livewire::actingAs($admin)
             ->test(MechanicCatalog::class)
             ->assertSee('Milestone Recognition')
-            ->assertSee('Retirement Candidates');
+            ->assertSee('Retirement candidates');
     }
 }

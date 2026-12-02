@@ -5,7 +5,5 @@ parameters:
     level: 5
     paths:
         - app
-    excludePaths:
-        - app/Console/Kernel.php (?)
     parallel:
         maximumNumberOfProcesses: 1

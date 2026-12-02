@@ -23,7 +23,11 @@ class AbuseSignals
 
     private const LIMIT = 20;
 
-    /** @return Collection<int, object{user_uuid: string, points: int, awards: int}> */
+    /**
+     * One row per person: `user_uuid`, `points` (their award total) and `awards` (how many), straight from the query.
+     *
+     * @return Collection<int, \stdClass>
+     */
     public function topEarners(): Collection
     {
         return LedgerEntry::query()->where('type', LedgerEntry::AWARD)->where('created_at', '>=', $this->since())
@@ -35,11 +39,11 @@ class AbuseSignals
     public function topActors(): Collection
     {
         return $this->edges()->groupBy('actor')
-            ->map(fn (Collection $rows, string $actor) => ['actor' => $actor, 'awards' => $rows->sum('awards'), 'points' => $rows->sum('points'), 'authors' => $rows->count()])
+            ->map(fn (Collection $rows, string $actor) => ['actor' => $actor, 'awards' => $rows->sum(fn (array $e) => $e['awards']), 'points' => $rows->sum(fn (array $e) => $e['points']), 'authors' => $rows->count()])
             ->sortByDesc('awards')->take(self::LIMIT)->values();
     }
 
-    /** @return Collection<int, array{actor: string, author: string, awards: int, points: int}> */
+    /** @return Collection<int, array{actor: string, author: string, awards: int<3, max>, points: int}> */
     public function oneWayPairs(): Collection
     {
         $edges = $this->edges();
@@ -49,7 +53,7 @@ class AbuseSignals
             ->sortByDesc('awards')->take(self::LIMIT)->values();
     }
 
-    /** @return Collection<int, list<string>> each ring as [A, B, C] where A paid B, B paid C and C paid A */
+    /** @return Collection<int, array{string, string, string}> each ring as [A, B, C] where A paid B, B paid C and C paid A */
     public function rings(): Collection
     {
         $paid = [];
@@ -94,7 +98,7 @@ class AbuseSignals
             ->map(fn (LedgerEntry $e) => ['actor' => $e->meta['accepted_by'] ?? $e->meta['verified_by'] ?? $e->meta['approved_by'] ?? null, 'author' => $e->user_uuid, 'points' => $e->points])
             ->filter(fn (array $e) => is_string($e['actor']) && $e['actor'] !== '' && ! str_starts_with($e['actor'], 'admin:'))
             ->groupBy(fn (array $e) => $e['actor'].'>'.$e['author'])
-            ->map(fn (Collection $rows) => ['actor' => $rows->first()['actor'], 'author' => $rows->first()['author'], 'awards' => $rows->count(), 'points' => $rows->sum('points')])
+            ->map(fn (Collection $rows) => ['actor' => $rows->first()['actor'], 'author' => $rows->first()['author'], 'awards' => $rows->count(), 'points' => $rows->sum(fn (array $e) => $e['points'])])
             ->values();
     }
 
