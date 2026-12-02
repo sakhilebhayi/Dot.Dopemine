@@ -148,6 +148,10 @@ jobs:
 
           # EA-2: prove the points ledger is intact after the release (read-only; entry ids and counts only, no
           # personal data in this public log). A failure is a warning: the release is already in place.
+          # EA-8 (EM-02): say which mailer production uses (its name only). 'log' means no email leaves the app.
+          MAILER="$($PHP artisan config:show mail.default 2>/dev/null | awk '{print $NF}' | tail -1)"
+          echo "== mailer: ${MAILER:-unknown}"
+          case "$MAILER" in log|array) echo "::warning::production mailer is '$MAILER': password resets and invitations reach nobody (owner: set MAIL_* on the host)";; esac
           $PHP artisan points:reconcile || echo "::warning::points:reconcile found ledger problems; see /guardian/health (points_ledger)"
 
           # Keep docroot asset links current (idempotent).

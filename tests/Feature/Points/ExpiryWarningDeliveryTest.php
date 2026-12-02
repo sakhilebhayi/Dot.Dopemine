@@ -356,6 +356,26 @@ class ExpiryWarningDeliveryTest extends TestCase
         $this->assertSame('delivered', ExpiryWarning::sole()->status);
     }
 
+    public function test_a_queued_warning_whose_person_became_unaddressable_backs_off_and_is_given_up(): void
+    {
+        Http::fake(['*' => Http::response(['status' => 'routed'], 503)]);
+        [$user] = $this->personWithLotLapsingIn(10);
+        $this->artisan('points:warn-expiring')->assertSuccessful();
+        $warning = ExpiryWarning::sole();
+        $this->assertSame('pending', $warning->status, 'queued and waiting for a retry');
+
+        unset($this->book->addresses[$user]);
+
+        foreach (range(1, 10) as $_) {
+            $this->travel(1)->days();
+            $this->artisan('points:warn-expiring')->assertSuccessful();
+        }
+
+        $warning->refresh();
+        $this->assertSame('failed', $warning->status, 'EA-8 EM-04: not retried hourly for ever');
+        $this->assertSame('unaddressable', $warning->last_error);
+    }
+
     public function test_warnings_never_touch_the_ledger(): void
     {
         Http::fake(['*' => Http::response([], 503)]);

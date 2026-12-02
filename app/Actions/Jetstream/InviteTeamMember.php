@@ -34,7 +34,9 @@ class InviteTeamMember implements InvitesTeamMembers
             'role' => $role,
         ]);
 
-        Mail::to($email)->send(new TeamInvitation($invitation));
+        // EA-8 (EM-01/EM-03): queued, not sent inside the request. A mail server that is down no longer turns the
+        // invitation into a 500 that leaves a row blocking the retry; a failed send lands in failed_jobs instead.
+        Mail::to($email)->queue(new TeamInvitation($invitation));
     }
 
     /**
