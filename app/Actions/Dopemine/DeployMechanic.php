@@ -24,6 +24,16 @@ class DeployMechanic
             ]);
         }
 
+        // EA-7 (UX-05): one active deployment of a mechanic per team. A second click used to add a duplicate.
+        $alreadyActive = MechanicDeployment::withoutGlobalScopes()
+            ->where('team_id', $team->id)->where('mechanic_id', $mechanic->id)->where('status', 'active')->exists();
+
+        if ($alreadyActive) {
+            throw ValidationException::withMessages([
+                'mechanic' => "\"{$mechanic->name}\" is already deployed to {$team->name}.",
+            ]);
+        }
+
         return MechanicDeployment::create([
             'team_id' => $team->id,
             'mechanic_id' => $mechanic->id,

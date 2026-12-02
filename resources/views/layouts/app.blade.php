@@ -1,204 +1,111 @@
+@php
+    $pageTitle = isset($header) ? trim(strip_tags((string) $header)) : null;
+    $nav = [
+        ['route' => 'dashboard', 'match' => 'dashboard', 'icon' => 'monitor_heart', 'label' => 'Control room'],
+        ['route' => 'mechanics.index', 'match' => 'mechanics.index', 'icon' => 'category', 'label' => 'Mechanic catalogue'],
+        ['route' => 'mechanics.deployments', 'match' => 'mechanics.deployments', 'icon' => 'rocket_launch', 'label' => 'Our deployments'],
+    ];
+    $pointsNav = [
+        ['route' => 'admin.points.redemptions', 'match' => 'admin.points.redemptions*', 'icon' => 'redeem', 'label' => 'Redemption queue'],
+        ['route' => 'admin.points.approvals', 'match' => 'admin.points.approvals*', 'icon' => 'fact_check', 'label' => 'Pending approval'],
+        ['route' => 'admin.points.rules', 'match' => 'admin.points.rules*', 'icon' => 'rule', 'label' => 'Reward rules'],
+        ['route' => 'admin.points.rewards', 'match' => 'admin.points.rewards*', 'icon' => 'sell', 'label' => 'Rewards catalogue'],
+        ['route' => 'admin.points.ledger', 'match' => 'admin.points.ledger', 'icon' => 'receipt_long', 'label' => 'Ledger explorer'],
+        ['route' => 'admin.points.abuse', 'match' => 'admin.points.abuse', 'icon' => 'policy', 'label' => 'Abuse signals'],
+        ['route' => 'admin.points.audit', 'match' => 'admin.points.audit', 'icon' => 'history', 'label' => 'Audit log'],
+    ];
+@endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Dot.Dopemine</title>
+    <meta name="color-scheme" content="dark">
+    <title>{{ $pageTitle ? $pageTitle.' · ' : '' }}Dot.Dopemine</title>
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>tailwind.config = { darkMode: 'class', corePlugins: { preflight: false } }</script>
-    <script>
-        // Dark mode: this dashboard's own markup is intentionally fixed-dark (inline styles,
-        // not Tailwind dark: classes), so this toggle mainly affects Jetstream-rendered pages
-        // (Profile, Team Settings) which do use dark: classes. Kept for theme consistency
-        // ecosystem-wide and so those subpages respect the user's light/dark preference.
-        (function () {
-            const stored = localStorage.getItem('dot-theme');
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            if (stored === 'dark' || (!stored && prefersDark)) {
-                document.documentElement.classList.add('dark');
-            }
-        })();
-    </script>
-    <style>
-        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; scroll-behavior:auto !important; } }
-        :root { --accent: #818cf8; --accent-rgb: 129,140,248; }
-        *, *::before, *::after { box-sizing: border-box; }
-        body { margin:0; background:#09090b; color:#f4f4f5; font-family:'Inter',system-ui,sans-serif; font-size:14px; line-height:1.5; }
-        .material-symbols-rounded { font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; line-height:1; user-select:none; }
-        [x-cloak] { display:none!important; }
-        .sidebar { position:fixed; left:0; top:0; width:260px; height:100vh; background:#0d0d10; border-right:1px solid rgba(255,255,255,0.06); display:flex; flex-direction:column; z-index:40; overflow:hidden; }
-        .sidebar::before { content:''; position:absolute; top:-80px; left:-80px; width:320px; height:320px; background:radial-gradient(circle, rgba(129,140,248,0.1) 0%, transparent 65%); pointer-events:none; }
-        .sidebar-brand { padding:20px 18px 14px; display:flex; align-items:center; gap:11px; flex-shrink:0; }
-        .brand-icon { width:36px; height:36px; border-radius:10px; background:rgba(129,140,248,0.12); border:1px solid rgba(129,140,248,0.22); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-        .brand-icon .material-symbols-rounded { font-size:18px; color:#818cf8; }
-        .brand-name { font-family:'Syne',sans-serif; font-size:14.5px; font-weight:700; color:#f4f4f5; letter-spacing:-0.01em; line-height:1.2; }
-        .brand-status { display:flex; align-items:center; gap:5px; margin-top:3px; }
-        .live-dot { width:6px; height:6px; border-radius:50%; background:#818cf8; flex-shrink:0; animation:live-pulse 2.8s ease-in-out infinite; }
-        @keyframes live-pulse { 0%,100% { opacity:1; box-shadow:0 0 0 0 rgba(129,140,248,0.45); } 60% { opacity:.6; box-shadow:0 0 0 5px rgba(129,140,248,0); } }
-        .brand-subtitle { font-size:10px; font-weight:500; color:#3f3f46; text-transform:uppercase; letter-spacing:0.09em; }
-        .sidebar-divider { height:1px; background:rgba(255,255,255,0.06); margin:4px 14px 8px; }
-        .sidebar-nav { padding:0 10px; flex:1; overflow-y:auto; scrollbar-width:none; }
-        .sidebar-nav::-webkit-scrollbar { display:none; }
-        .nav-section-label { font-size:10px; font-weight:600; color:#3f3f46; text-transform:uppercase; letter-spacing:0.1em; padding:14px 8px 5px; }
-        .nav-item { display:flex; align-items:center; gap:9px; padding:7.5px 10px; border-radius:8px; font-size:13px; font-weight:500; color:#71717a; text-decoration:none; transition:background .13s,color .13s,transform .13s; margin-bottom:1px; }
-        .nav-item:hover { background:rgba(255,255,255,0.05); color:#d4d4d8; transform:translateX(1px); }
-        .nav-item.active { background:rgba(129,140,248,0.1); color:#818cf8; font-weight:600; }
-        .nav-icon { font-size:17px; width:20px; text-align:center; flex-shrink:0; }
-        .sidebar-footer { padding:10px 14px 14px; border-top:1px solid rgba(255,255,255,0.06); flex-shrink:0; }
-        .user-row { display:flex; align-items:center; gap:9px; padding:8px 6px; border-radius:8px; }
-        .user-avatar { width:28px; height:28px; border-radius:50%; background:rgba(129,140,248,0.18); border:1px solid rgba(129,140,248,0.28); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:#818cf8; flex-shrink:0; font-family:'Syne',sans-serif; }
-        .user-name { font-size:12px; font-weight:600; color:#d4d4d8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-        .user-team { font-size:10px; color:#52525b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-        .topbar { position:fixed; top:0; left:260px; right:0; height:54px; background:rgba(9,9,11,0.85); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; padding:0 22px; z-index:30; gap:12px; }
-        .topbar-title { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; color:#f4f4f5; flex:1; }
-        .topbar-team { font-size:11px; color:#52525b; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.07); border-radius:6px; padding:3px 8px; font-weight:500; white-space:nowrap; }
-        .topbar-btn { width:30px; height:30px; border-radius:7px; border:1px solid rgba(255,255,255,0.08); background:rgba(255,255,255,0.04); display:flex; align-items:center; justify-content:center; color:#71717a; cursor:pointer; transition:background .13s,color .13s; text-decoration:none; flex-shrink:0; }
-        .topbar-btn:hover { background:rgba(255,255,255,0.09); color:#d4d4d8; }
-        .topbar-btn .material-symbols-rounded { font-size:17px; }
-        .content-wrap { margin-left:260px; padding-top:54px; min-height:100vh; }
-        .dot-card { background:#141416; border:1px solid rgba(255,255,255,0.07); border-radius:12px; }
-        .dot-card:hover { border-color:rgba(255,255,255,0.11); }
-        .metric-val { font-family:'JetBrains Mono',monospace; font-weight:500; letter-spacing:-0.02em; }
-        .dot-input { background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:8px; color:#f4f4f5; font-family:'Inter',sans-serif; font-size:13px; padding:8px 12px; width:100%; transition:border-color .15s,box-shadow .15s; outline:none; }
-        .dot-input:focus { border-color:rgba(129,140,248,0.45); box-shadow:0 0 0 3px rgba(129,140,248,0.07); }
-        .dot-input::placeholder { color:#3f3f46; }
-        .dot-btn { display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; transition:all .14s; border:none; text-decoration:none; font-family:'Inter',sans-serif; }
-        .dot-btn-primary { background:#818cf8; color:#09090b; }
-        .dot-btn-primary:hover { filter:brightness(1.1); }
-        .dot-btn-ghost { background:rgba(255,255,255,0.06); color:#a1a1aa; border:1px solid rgba(255,255,255,0.08); }
-        .dot-btn-ghost:hover { background:rgba(255,255,255,0.1); color:#f4f4f5; }
-        .dot-badge { display:inline-flex; align-items:center; padding:2px 8px; border-radius:100px; font-size:11px; font-weight:600; }
-        .dot-badge-accent { background:rgba(129,140,248,0.12); color:#818cf8; }
-        select.dot-input option { background:#1a1a1f; }
-        .dot-loading-overlay { display:flex; align-items:center; justify-content:center; padding:2.5rem 0; }
-        .dot-spin { animation: dot-spin 0.9s linear infinite; }
-        @keyframes dot-spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
-        /* Narrow screens: the navigation becomes a block above the page instead of a fixed column that covers it. */
-        @media (max-width: 820px) {
-            .sidebar { position:static; width:auto; height:auto; border-right:0; border-bottom:1px solid rgba(255,255,255,0.06); overflow:visible; }
-            .sidebar-brand { padding-bottom:8px; }
-            .sidebar-nav { display:flex; gap:4px; overflow-x:auto; padding-bottom:10px; scrollbar-width:thin; }
-            .sidebar-nav .nav-item { flex-shrink:0; white-space:nowrap; margin-bottom:0; }
-            .sidebar-nav .nav-section-label, .sidebar-nav .sidebar-divider { display:none; }
-            .sidebar-footer { display:none; }
-            .topbar { position:static; left:0; }
-            .content-wrap { margin-left:0; padding-top:0; min-height:0; }
-        }
-    </style>
+    @vite(['resources/css/app.css', 'resources/css/control-room.css', 'resources/js/app.js'])
     @livewireStyles
     {{-- No stand-alone Alpine here: Livewire 3 bundles and starts its own (@livewireScripts). A second copy
          replaces window.Alpine and breaks every Livewire re-render ('Alpine.cloneNode is not a function'). --}}
 </head>
-<body>
+<body class="cr">
+    <a href="#main" class="cr-skip">Skip to content</a>
     <x-banner />
 
-    <aside class="sidebar">
-        <div class="sidebar-brand">
-            <div class="brand-icon">
-                <img src="{{ asset('images/logo.png') }}" alt="Dot.Dopemine" style="width:100%;height:100%;object-fit:contain;border-radius:10px;">
-            </div>
-            <div>
-                <div class="brand-name">Dot.Dopemine</div>
-                <div class="brand-status">
-                    <div class="live-dot"></div>
-                    <span class="brand-subtitle">Engagement Intelligence</span>
-                </div>
-            </div>
-        </div>
+    <aside class="cr-rail" aria-label="Dot.Dopemine">
+        <a href="{{ route('dashboard') }}" class="cr-brand">
+            <img src="{{ asset('images/logo.png') }}" alt="" width="30" height="30">
+            <span class="cr-brand-name">Dot.Dopemine</span>
+        </a>
 
-        <div class="sidebar-divider"></div>
-
-        <nav class="sidebar-nav">
-            <a href="{{ route('dashboard') }}" class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">dashboard</span>
-                Dashboard
-            </a>
-            <a href="{{ route('mechanics.index') }}" class="nav-item {{ request()->routeIs('mechanics.*') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">auto_awesome</span>
-                Mechanic Catalog
-            </a>
-            <a href="{{ route('mechanics.deployments') }}" class="nav-item {{ request()->routeIs('mechanics.deployments') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">rocket_launch</span>
-                Our Deployments
-            </a>
+        <nav class="cr-nav" aria-label="Main">
+            @foreach ($nav as $item)
+                <a href="{{ route($item['route']) }}" @if (request()->routeIs($item['match'])) aria-current="page" @endif>
+                    <span class="material-symbols-rounded" aria-hidden="true">{{ $item['icon'] }}</span>{{ $item['label'] }}
+                </a>
+            @endforeach
             @can('manage-points')
-            <div class="nav-section-label">Dot Points admin</div>
-            <a href="{{ route('admin.points.redemptions') }}" class="nav-item {{ request()->routeIs('admin.points.redemptions*') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">redeem</span>
-                Redemption queue
-            </a>
-            <a href="{{ route('admin.points.rules') }}" class="nav-item {{ request()->routeIs('admin.points.rules*') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">rule</span>
-                Reward rules
-            </a>
-            <a href="{{ route('admin.points.rewards') }}" class="nav-item {{ request()->routeIs('admin.points.rewards*') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">sell</span>
-                Rewards catalogue
-            </a>
-            <a href="{{ route('admin.points.ledger') }}" class="nav-item {{ request()->routeIs('admin.points.ledger') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">receipt_long</span>
-                Ledger explorer
-            </a>
-            <a href="{{ route('admin.points.audit') }}" class="nav-item {{ request()->routeIs('admin.points.audit') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">history</span>
-                Audit log
-            </a>
+                <p class="cr-nav-group" id="nav-points">Dot Points</p>
+                @foreach ($pointsNav as $item)
+                    <a href="{{ route($item['route']) }}" @if (request()->routeIs($item['match'])) aria-current="page" @endif>
+                        <span class="material-symbols-rounded" aria-hidden="true">{{ $item['icon'] }}</span>{{ $item['label'] }}
+                    </a>
+                @endforeach
             @endcan
-            <div class="sidebar-divider" style="margin:10px 0;"></div>
-            <a href="{{ route('profile.show') }}" class="nav-item {{ request()->routeIs('profile.show') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">manage_accounts</span>
-                Profile & Settings
+            <p class="cr-nav-group">Account</p>
+            <a href="{{ route('profile.show') }}" @if (request()->routeIs('profile.show')) aria-current="page" @endif>
+                <span class="material-symbols-rounded" aria-hidden="true">manage_accounts</span>Profile and security
             </a>
+            @if (Laravel\Jetstream\Jetstream::hasTeamFeatures() && Auth::user()?->currentTeam)
+                <a href="{{ route('teams.show', Auth::user()->currentTeam->id) }}" @if (request()->routeIs('teams.show')) aria-current="page" @endif>
+                    <span class="material-symbols-rounded" aria-hidden="true">group</span>Team settings
+                </a>
+            @endif
         </nav>
 
         @auth
-        <div class="sidebar-footer">
-            <div class="user-row">
-                <div class="user-avatar">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</div>
-                <div style="min-width:0;flex:1;">
-                    <div class="user-name">{{ Auth::user()->name }}</div>
-                    <div class="user-team">{{ Auth::user()->currentTeam->name ?? 'Personal' }}</div>
+            <div class="cr-who">
+                <div style="min-width:0;">
+                    <div class="cr-who-name">{{ Auth::user()->name }}</div>
+                    <div class="cr-who-team">{{ Auth::user()->currentTeam->name ?? 'No team' }}</div>
                 </div>
+                @if (Laravel\Jetstream\Jetstream::hasTeamFeatures() && Auth::user()->allTeams()->count() > 1)
+                    <details>
+                        <summary>Switch team</summary>
+                        @foreach (Auth::user()->allTeams() as $team)
+                            <form method="POST" action="{{ route('current-team.update') }}">
+                                @method('PUT')
+                                @csrf
+                                <input type="hidden" name="team_id" value="{{ $team->id }}">
+                                <button type="submit" class="cr-linkbtn" @if (Auth::user()->isCurrentTeam($team)) aria-current="true" @endif>{{ $team->name }}</button>
+                            </form>
+                        @endforeach
+                    </details>
+                @endif
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="cr-linkbtn">Sign out</button>
+                </form>
             </div>
-        </div>
         @endauth
     </aside>
 
-    <header class="topbar">
-        <div class="topbar-title">
-            @isset($header){{ $header }}
-            @else
-            Dot.Dopemine
-            @endisset
-        </div>
+    <header class="cr-bar">
+        <div class="cr-bar-title">{{ $header ?? 'Dot.Dopemine' }}</div>
         @auth
-        <span class="topbar-team">{{ Auth::user()->currentTeam->name ?? 'Personal' }}</span>
-        <livewire:notification-bell />
+            <span class="cr-bar-team"><span class="sr-only">Current team: </span>{{ Auth::user()->currentTeam->name ?? 'No team' }}</span>
         @endauth
-        <button
-            type="button"
-            onclick="document.documentElement.classList.toggle('dark'); localStorage.setItem('dot-theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');"
-            class="topbar-btn"
-            title="Toggle dark mode"
-        >
-            <span class="material-symbols-rounded">dark_mode</span>
-        </button>
-        <a href="{{ route('profile.show') }}" class="topbar-btn" title="Profile">
-            <span class="material-symbols-rounded">account_circle</span>
-        </a>
     </header>
 
-    @livewire('navigation-menu')
-
-    <div class="content-wrap">
-        <main>{{ $slot }}</main>
+    <div class="cr-main">
+        <main id="main" tabindex="-1">{{ $slot }}</main>
     </div>
 
     @stack('modals')

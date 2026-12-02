@@ -64,7 +64,8 @@ class ScanMechanicDecouplingTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(MechanicCatalog::class)
-            ->assertSee('coupling: 100%');
+            ->assertSee('Coupling')
+            ->assertSee('100%');
     }
 
     public function test_a_majority_decoupled_mechanic_gets_a_low_coupling_rate_and_a_retirement_candidate(): void
