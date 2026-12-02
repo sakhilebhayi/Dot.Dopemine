@@ -18,7 +18,7 @@ jobs:
   # EA-6 (O-02): the release is the exact commit this run started on, and only after the full CI suite passes on it.
   ci-result:
     name: Reuse a passed CI run for this commit
-    needs: [confirm]
+    if: ${{ github.event.inputs.confirm == 'deploy' }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
     permissions:
@@ -62,13 +62,13 @@ jobs:
 
   ci:
     name: CI on the commit being deployed
-    needs: [confirm, ci-result]
-    if: ${{ needs.ci-result.outputs.green != 'true' }}
+    needs: [ci-result]
+    if: ${{ github.event.inputs.confirm == 'deploy' && needs.ci-result.outputs.green != 'true' }}
     uses: ./.github/workflows/ci.yml
 
   deploy:
     needs: [ci-result, ci]
-    if: ${{ !cancelled() && needs.confirm.result == 'success' && (needs.ci-result.outputs.green == 'true' || needs.ci.result == 'success') }}
+    if: ${{ !cancelled() && github.event.inputs.confirm == 'deploy' && (needs.ci-result.outputs.green == 'true' || needs.ci.result == 'success') }}
     name: Deploy main to dopemine.infodot.co.za
     runs-on: ubuntu-latest
     timeout-minutes: 15
