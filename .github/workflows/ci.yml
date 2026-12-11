@@ -91,7 +91,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
@@ -160,7 +160,7 @@ jobs:
           coverage: none
       - name: Composer audit
         run: composer audit --locked --no-interaction
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       # Only the packages that end up in the shipped bundle.
