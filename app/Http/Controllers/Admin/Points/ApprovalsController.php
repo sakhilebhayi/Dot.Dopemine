@@ -61,7 +61,7 @@ class ApprovalsController extends Controller
             }
 
             return $result;
-        });
+        }, PointsLedger::TRIES);
 
         return match ($result['outcome']) {
             'awarded' => $this->back("Approved {$contribution->ref}. {$result['points']} points were paid to the author."),

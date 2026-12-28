@@ -84,6 +84,8 @@ class RewardRule extends Model
     public static function revise(string $key, array $changes, ?string $changedBy = null, ?string $note = null): self
     {
         return DB::transaction(function () use ($key, $changes, $changedBy, $note): self {
+            // The first version stands for the rule: two administrators who change it at once take turns, and each writes a version of their own.
+            static::where('key', $key)->orderBy('version')->lockForUpdate()->first();
             $latest = static::where('key', $key)->orderByDesc('version')->firstOrFail();
             $now = now();
 

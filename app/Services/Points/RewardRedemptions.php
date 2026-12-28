@@ -53,6 +53,8 @@ class RewardRedemptions
             }
 
             if ($reward->monthly_cap !== null) {
+                // The reward too, before counting: people with different accounts may ask for the last one at the same moment.
+                Reward::whereKey($reward->id)->lockForUpdate()->first();
                 $taken = Redemption::where('reward_id', $reward->id)
                     ->whereNotIn('status', ['failed', 'cancelled'])
                     ->where('created_at', '>=', now()->startOfMonth())->count();
@@ -81,7 +83,7 @@ class RewardRedemptions
                 'points' => $reward->price_points,
                 'status' => 'pending',
             ]);
-        });
+        }, PointsLedger::TRIES);
     }
 
     /**
@@ -119,7 +121,7 @@ class RewardRedemptions
             $this->ledger->refund($entries, 'refund:'.$redemption->uuid, $note);
 
             Reward::whereKey($redemption->reward_id)->whereNotNull('stock')->increment('stock');
-        });
+        }, PointsLedger::TRIES);
 
         return $redemption->refresh();
     }

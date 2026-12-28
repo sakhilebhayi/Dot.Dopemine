@@ -27,6 +27,9 @@ class PointsLedger
 {
     public const LIFETIME_MONTHS = 12;
 
+    /** A row database may end one of two changes that wait for each other. The one it ends starts again, as if it had come a moment later. */
+    public const TRIES = 5;
+
     /**
      * @param  int|null  $points  for a rule with a range (min_points..max_points): how many, clamped into the range
      * @param  array<string, mixed>  $meta
@@ -48,7 +51,11 @@ class PointsLedger
         $amount = $this->resolvePoints($rule, $points);
 
         return DB::transaction(function () use ($userUuid, $rule, $contributionRef, $idempotencyKey, $amount, $meta, $platform) {
-            $this->lockAccount($userUuid);
+            // The approver's account too: their limits count awards to everyone, so two authors' awards may not be weighed at the same moment.
+            // Always in the same order, so that two people who reward each other do not wait for each other.
+            $accounts = array_unique(array_filter([$userUuid, $this->limitedActor($meta)]));
+            sort($accounts);
+            array_walk($accounts, fn (string $uuid) => $this->lockAccount($uuid));
 
             if (($existing = LedgerEntry::where('idempotency_key', $idempotencyKey)->first()) !== null) {
                 return new AwardOutcome(AwardOutcome::DUPLICATE, $existing);
@@ -97,7 +104,7 @@ class PointsLedger
             ]);
 
             return new AwardOutcome(AwardOutcome::AWARDED, $entry);
-        });
+        }, self::TRIES);
     }
 
     /** Points the person can spend right now: what is left in lots that have not expired. */
@@ -188,7 +195,7 @@ class PointsLedger
             }
 
             return $entries;
-        });
+        }, self::TRIES);
     }
 
     /**
@@ -228,7 +235,7 @@ class PointsLedger
                 'expires_at' => $expires,
                 'reason' => $reason,
             ]);
-        });
+        }, self::TRIES);
     }
 
     /**
@@ -292,7 +299,7 @@ class PointsLedger
             }
 
             return ['reversed' => $remaining, 'unrecovered' => $unrecovered, 'entry' => $entry];
-        });
+        }, self::TRIES);
     }
 
     /** Write `expire` entries for lots past their expiry that still hold points. Safe to run any number of times. */
@@ -323,7 +330,7 @@ class PointsLedger
 
                 $this->append(['user_uuid' => $lot->user_uuid, 'type' => LedgerEntry::EXPIRE, 'points' => -$remaining, 'lot_id' => $lot->id, 'idempotency_key' => 'expire:'.$lot->id, 'reason' => 'Expired 12 months after it was granted.']);
                 $count++;
-            });
+            }, self::TRIES);
         }
 
         return $count;
@@ -366,8 +373,9 @@ class PointsLedger
     {
         abort_unless(DB::transactionLevel() > 0, 500, 'The ledger account lock is only taken inside a transaction.');
 
-        DB::table('ledger_accounts')->insertOrIgnore(['user_uuid' => $userUuid, 'head_hash' => '', 'entries' => 0, 'updated_at' => now()]);
-        DB::table('ledger_accounts')->where('user_uuid', $userUuid)->update(['updated_at' => now()]);
+        // One statement, so that a row database takes the write lock at once. Inserting first and changing afterwards let two writers share the
+        // row and then wait for each other.
+        DB::table('ledger_accounts')->upsert(['user_uuid' => $userUuid, 'head_hash' => '', 'entries' => 0, 'updated_at' => now()], ['user_uuid'], ['updated_at']);
 
         return (string) DB::table('ledger_accounts')->where('user_uuid', $userUuid)->lockForUpdate()->value('head_hash');
     }
@@ -449,10 +457,10 @@ class PointsLedger
      */
     private function actorLimitReached(string $userUuid, array $meta): bool
     {
-        $actor = $meta['accepted_by'] ?? $meta['verified_by'] ?? $meta['approved_by'] ?? null;
+        $actor = $this->limitedActor($meta);
         $limits = (array) config('points.actor_limits');
 
-        if (! ($limits['enabled'] ?? false) || ! is_string($actor) || $actor === '' || str_starts_with($actor, 'admin:')) {
+        if (! ($limits['enabled'] ?? false) || $actor === null) {
             return false;
         }
 
@@ -464,6 +472,18 @@ class PointsLedger
         }
 
         return (clone $today)->where('user_uuid', $userUuid)->count() >= (int) ($limits['max_awards_per_author_per_day'] ?? PHP_INT_MAX);
+    }
+
+    /**
+     * The person who accepted, verified or approved an award, or null for nobody or the back-office.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    private function limitedActor(array $meta): ?string
+    {
+        $actor = $meta['accepted_by'] ?? $meta['verified_by'] ?? $meta['approved_by'] ?? null;
+
+        return is_string($actor) && $actor !== '' && ! str_starts_with($actor, 'admin:') ? $actor : null;
     }
 
     /** Live awards (not reversed) to `$author` since `$since` that `$actor` accepted, verified or approved. */
