@@ -124,7 +124,7 @@ jobs:
           if DB_DATABASE=dopemine php scripts/database/copy-sqlite-to-mariadb.php; then echo "::error::copied over existing rows"; exit 1; fi
       - name: The application reads what was moved
         run: |
-          read_it() { php artisan tinker --execute 'echo json_encode([App\Models\User::count(), App\Models\LedgerEntry::count(), app(App\Services\Points\LedgerReconciler::class)->run()['ok'], (string) App\Models\User::orderBy("id")->first()->created_at, (string) App\Models\User::orderBy("id")->first()->updated_at]);'; }
+          read_it() { php artisan tinker --execute 'echo json_encode([App\Models\User::count(), App\Models\LedgerEntry::count(), app(App\Services\Points\LedgerReconciler::class)->run()["ok"], (string) App\Models\User::orderBy("id")->first()->created_at, (string) App\Models\User::orderBy("id")->first()->updated_at]);'; }
           A="$(read_it)"; B="$(DB_CONNECTION=mysql DB_DATABASE=dopemine read_it)"
           echo "SQLite:  $A"; echo "MariaDB: $B"; [ "$A" = "$B" ] && [[ "$B" == *true* ]]
           docker exec mariadb mariadb -h127.0.0.1 -uroot -N -e "select table_name, engine, table_collation from information_schema.tables where table_schema = 'dopemine' and (engine <> 'InnoDB' or table_collation <> 'utf8mb4_unicode_ci')" | tee odd.txt

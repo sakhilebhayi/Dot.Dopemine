@@ -33,6 +33,18 @@ RPO is the age of the newest archive: run a backup before any risky change.
    award event that Dopemine did not acknowledge, and the event ids make the re-sends idempotent. Redemptions made in
    the gap must be checked by hand against InfoDot.
 
+### If production runs on MariaDB (not the case yet)
+
+`dopemine:backup-database` then writes `storage/backups/dopemine-<time>.sql.gz` with the server's own dump tool, reads it back to the end and checks
+that every table is in it. It fails, and so stops a deploy, when there is no copy.
+
+1. `php artisan down`.
+2. Restore into a new, empty database: `gunzip -c <copy> | mariadb <new database>`. The two triggers that keep the ledger append-only come with it.
+3. Point `DB_DATABASE` at the new database, then `php artisan config:cache`.
+4. Steps 4 to 7 above, `points:reconcile` included.
+
+The database user needs the TRIGGER right. Moving the data: `scripts/database/copy-sqlite-to-mariadb.php`, then `points:reconcile`.
+
 ## Ledger incident (reconciliation failure)
 
 `points:reconcile` (also on every deploy and in Guardian `points_ledger`) failing means an entry was changed, removed

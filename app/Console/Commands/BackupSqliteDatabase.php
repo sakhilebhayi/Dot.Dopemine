@@ -97,7 +97,7 @@ class BackupSqliteDatabase extends Command
     {
         $process = new Process([(new PhpExecutableFinder)->find() ?: 'php', base_path('scripts/deploy/mariadb-copy.php')], base_path(), [
             'DEPLOY_PATH' => base_path(),
-            'OUT' => $target,
+            'OUT' => $target.'.part',
             'DB_CONNECTION' => 'mariadb',
             'DB_DATABASE' => (string) ($connection['database'] ?? ''),
             'DB_USERNAME' => (string) ($connection['username'] ?? ''),
@@ -108,7 +108,12 @@ class BackupSqliteDatabase extends Command
         ]);
         $process->setTimeout(600);
 
-        return $process->run() === 0 ? null : (trim($process->getErrorOutput()) ?: 'the copy could not be made');
+        if ($process->run() !== 0) {
+            return trim($process->getErrorOutput()) ?: 'the copy could not be made';
+        }
+
+        // A whole copy only gets its name now, so a failed one can never take the place of an earlier good one.
+        return rename($target.'.part', $target) ? null : 'the copy could not be given its name';
     }
 
     private function prune(string $directory, int $keep): void

@@ -549,7 +549,7 @@ class AllContributionEventsTest extends TestCase
         $this->send($this->event('infodot.answer.published', 'infodot:answer:7', ['user_uuid' => $upper]))
             ->assertStatus(202)->assertJson(['status' => 'awarded']);
 
-        $this->assertSame(0, LedgerEntry::where('user_uuid', $upper)->count());
-        $this->assertGreaterThan(0, LedgerEntry::where('user_uuid', strtolower($this->author))->count());
+        // As written in the ledger: MariaDB would find either spelling.
+        $this->assertSame([strtolower($this->author)], LedgerEntry::pluck('user_uuid')->unique()->values()->all());
     }
 }
