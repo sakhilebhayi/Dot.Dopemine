@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Points;
 use App\Http\Controllers\Controller;
 use App\Models\AdminAudit;
 use App\Models\Redemption;
+use App\Services\Points\PointsLedger;
 use App\Services\Points\RewardRedemptions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -48,7 +49,7 @@ class RedemptionsController extends Controller
             DB::transaction(function () use ($redemptions, $redemption, $data, $admin): void {
                 $redemptions->fulfil($redemption, $data['fulfilment_ref'], 'admin#'.$admin->id);
                 AdminAudit::record($admin, 'redemption.fulfilled', 'redemption', $redemption->uuid, 'Fulfilled: '.$data['fulfilment_ref'], ['points' => $redemption->points, 'reward_id' => $redemption->reward_id]);
-            });
+            }, PointsLedger::TRIES);
         } catch (HttpException) {
             return $this->settled($redemption->refresh(), 'fulfilled');
         }
@@ -77,7 +78,7 @@ class RedemptionsController extends Controller
             DB::transaction(function () use ($redemptions, $redemption, $data, $admin): void {
                 $redemptions->fail($redemption, $data['note'], $data['outcome'] === 'cancelled');
                 AdminAudit::record($admin, 'redemption.'.$data['outcome'], 'redemption', $redemption->uuid, $data['note'], ['points_returned' => $redemption->points, 'reward_id' => $redemption->reward_id]);
-            });
+            }, PointsLedger::TRIES);
         } catch (HttpException) {
             return $this->settled($redemption->refresh(), $data['outcome']);
         }

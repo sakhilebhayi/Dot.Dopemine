@@ -40,9 +40,12 @@ return new class extends Migration
 
     public function down(): void
     {
+        // MariaDB and MySQL name the table too.
+        $on = in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) ? ' ON ledger_entries' : '';
+
         foreach (self::KEYS as $key) {
-            DB::statement('DROP INDEX IF EXISTS ledger_entries_meta_'.$key.'_index');
+            DB::statement('DROP INDEX IF EXISTS ledger_entries_meta_'.$key.'_index'.$on);
         }
-        DB::statement('DROP INDEX IF EXISTS ledger_entries_type_expires_at_index');
+        DB::statement('DROP INDEX IF EXISTS ledger_entries_type_expires_at_index'.$on);
     }
 };

@@ -61,6 +61,16 @@ class BackupSqliteDatabaseTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_no_copy_is_never_a_success(): void
+    {
+        foreach (['sqlite' => 'NO copy', 'oracle' => 'no copy method'] as $driver => $said) {
+            config()->set('database.connections.broken', ['driver' => $driver, 'database' => '/nowhere/live.sqlite']);
+            config()->set('database.default', 'broken');
+
+            $this->artisan('dopemine:backup-database')->expectsOutputToContain($said)->assertFailed();
+        }
+    }
+
     public function test_it_is_scheduled_nightly(): void
     {
         // routes/console.php is only read once a console command has run.

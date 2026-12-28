@@ -85,6 +85,9 @@ class ContributionEventProcessor
         return DB::transaction(function () use ($platform, $event): array {
             $type = $event['type'];
 
+            // One message at a time for each contribution: an acceptance, an approval and a reversal each read what the others wrote.
+            Contribution::where('platform', $platform)->where('ref', $event['contribution_ref'])->lockForUpdate()->first();
+
             return match ($type) {
                 'infodot.question.published' => $this->published($platform, $event, 'question', 'infodot.question.published'),
                 'infodot.answer.published' => $this->published($platform, $event, 'answer', 'infodot.answer.published'),
@@ -97,7 +100,7 @@ class ContributionEventProcessor
                     ? $this->typed($platform, $event, self::TYPED[$type])
                     : ['outcome' => 'unsupported', 'detail' => "No handler for {$type} yet."],
             };
-        });
+        }, PointsLedger::TRIES);
     }
 
     /**
@@ -176,7 +179,7 @@ class ContributionEventProcessor
                 AwardOutcome::ACTOR_LIMITED => 'The approver has reached their daily limit of awards. It stays waiting for approval.',
                 default => null,
             }];
-        });
+        }, PointsLedger::TRIES);
     }
 
     /** `infodot.contribution.approved`: a moderator (not the author) approves a contribution that is waiting. */

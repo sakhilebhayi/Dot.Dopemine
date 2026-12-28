@@ -14,7 +14,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement('DROP INDEX IF EXISTS ledger_entries_type_expires_at_index');
+        // MariaDB and MySQL name the table too.
+        DB::statement('DROP INDEX IF EXISTS ledger_entries_type_expires_at_index'.(in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) ? ' ON ledger_entries' : ''));
 
         if (in_array(DB::getDriverName(), ['sqlite', 'pgsql'], true)) {
             DB::statement('ANALYZE');

@@ -29,7 +29,8 @@ return new class extends Migration
             $table->text('notes')->nullable();
             $table->timestamps();
 
-            $table->unique(['mechanic_id', 'cohort', 'window_start', 'window_end']);
+            // Named by hand: MariaDB and MySQL take at most 64 letters.
+            $table->unique(['mechanic_id', 'cohort', 'window_start', 'window_end'], 'wellbeing_observations_mechanic_cohort_window_unique');
         });
     }
 

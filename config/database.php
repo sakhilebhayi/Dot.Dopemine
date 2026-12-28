@@ -58,12 +58,18 @@ return [
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            // The application keeps every time in UTC, whatever clock the server keeps. The ledger's hashes cover the times.
+            'timezone' => '+00:00',
+            // Each read sees what is saved by then, also after waiting for a lock, as it does on SQLite once a change has its turn.
+            'isolation_level' => 'READ COMMITTED',
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                // An update answers how many rows it found, as on SQLite, not how many it made different.
+                Mysql::ATTR_FOUND_ROWS => true,
             ]) : [],
         ],
 
@@ -78,12 +84,18 @@ return [
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            // The application keeps every time in UTC, whatever clock the server keeps. The ledger's hashes cover the times.
+            'timezone' => '+00:00',
+            // Each read sees what is saved by then, also after waiting for a lock, as it does on SQLite once a change has its turn.
+            'isolation_level' => 'READ COMMITTED',
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                // An update answers how many rows it found, as on SQLite, not how many it made different.
+                Mysql::ATTR_FOUND_ROWS => true,
             ]) : [],
         ],
 
